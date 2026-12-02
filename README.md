@@ -23,7 +23,7 @@ Polarion's installer is proprietary and manual to set up — PostgreSQL, Apache 
 | :---------------------- | :-------------------------------------------------------- |
 | **Runtimes**            | Docker (primary) · Podman · Apple `container`             |
 | **Platforms**           | macOS (Apple Silicon & Intel) · Windows (WSL2) · Linux    |
-| **Maintained versions** | [`v2612` (EA), `v2606`, `v2512`, `v2506`, `v2410`](#supported-versions) |
+| **Maintained versions** | [`v2612`, `v2606`, `v2512`, `v2506`, `v2410`](#supported-versions) |
 | **License**             | [MIT](./LICENSE)                                          |
 
 ### Table of Contents
@@ -312,7 +312,7 @@ This repository tracks roughly the same ~2-year window Siemens supports, one bra
 
 | Branch  | Status                    |
 | :------ | :------------------------ |
-| `v2612` | early access (EA)         |
+| `v2612` | maintained (released)     |
 | `v2606` | maintained                |
 | `v2512` | maintained                |
 | `v2506` | maintained                |
@@ -539,7 +539,7 @@ Every push to `main`/a version branch additionally runs [`.github/workflows/buil
 - **Apple `container` first start:** A cold `linux/amd64` start on Apple silicon can spend multiple minutes in image unpacking before the container becomes visible or HTTP responds.
 - **Access Denied:** If pulling `ghcr.io/...` fails, ensure you have requested and been granted access by the owner, or build locally (Option A).
 
-## Polarion 2612 EA: MCP server and Applications
+## Polarion 2612: MCP server and Applications
 
 The image enables the new 2612 features by default. `com.siemens.polarion.mcp.enabled` is set on every branch by `entrypoint.d/04-configure-properties.sh` at each start (older Polarion versions ignore it); `polarionapp.enabled` is seeded once on 2612+ only if it is not yet defined in `context.properties`, so a value changed later persists:
 
