@@ -18,6 +18,10 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+### Changed
+
+- Polarion 2612 is released: the README no longer calls `v2612` early access. The released Linux ZIP is byte-identical to the EA build already used (3.26.12), so no image rebuild is needed.
+
 ## [2026-11-27]
 
 ### Fixed
