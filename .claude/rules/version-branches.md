@@ -7,10 +7,11 @@ paths:
 ---
 # Version branches, image tags, CI
 
-**Version model.** One branch per Polarion version (`v2410`, `v2506`, `v2512`, `v2606`, plus `main` = newest), named exactly `v` + 4 digits; that branch decides which installer ZIP is built and how the image is tagged. Working branches must not start with `v` (a `v*` branch triggers the heavy build workflow and pushes to GHCR); use `feat/`, `fix/`, `sync/`. PRs only run `pr-checks.yml`. Each version branch is `main` plus the differences listed in its `.github/version-branch-overrides` (e.g. JDK 17 on `v2410`/`v2506`); everything else must match `main`. Sync by merging `main` into a `sync/vNNNN-<date>` branch and opening a PR into `vNNNN`, not by cherry-picking single PRs: narrow ports left the branches months behind once (timezone feature missing, 2026-10). `.github/workflows/version-branch-drift.yml` (`scripts/check-version-branch-drift.sh`) fails when a branch misses `main` changes older than 14 days; each branch's own CI only tests that branch's copy of the files, so it can't see missing features.
+**Version model.** One branch per Polarion version (`v2410`, `v2506`, `v2512`, `v2606`, `v2612`, plus `main` = newest), named exactly `v` + 4 digits; that branch decides which installer ZIP is built and how the image is tagged. Working branches must not start with `v` (a `v*` branch triggers the heavy build workflow and pushes to GHCR); use `feat/`, `fix/`, `sync/`. PRs only run `pr-checks.yml`. Each version branch is `main` plus the differences listed in its `.github/version-branch-overrides` (e.g. JDK 17 on `v2410`/`v2506`); everything else must match `main`. Sync by merging `main` into a `sync/vNNNN-<date>` branch and opening a PR into `vNNNN`, not by cherry-picking single PRs: narrow ports left the branches months behind once (timezone feature missing, 2026-10). `.github/workflows/version-branch-drift.yml` (`scripts/check-version-branch-drift.sh`) fails when a branch misses `main` changes older than 14 days; each branch's own CI only tests that branch's copy of the files, so it can't see missing features.
 
 | Branch | Installer archive it builds from | Published image tags |
 | :--- | :--- | :--- |
+| `v2612` | `PolarionALM_2612.zip` | `v2612`, `polarion-v2612` |
 | `v2512` | `PolarionALM_2512.zip` | `v2512`, `polarion-v2512` |
 | `main` | newest `PolarionALM_*.zip` in the Drive folder | `main`, `latest` |
 

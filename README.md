@@ -23,7 +23,7 @@ Polarion's installer is proprietary and manual to set up — PostgreSQL, Apache 
 | :---------------------- | :-------------------------------------------------------- |
 | **Runtimes**            | Docker (primary) · Podman · Apple `container`             |
 | **Platforms**           | macOS (Apple Silicon & Intel) · Windows (WSL2) · Linux    |
-| **Maintained versions** | [`v2606`, `v2512`, `v2506`, `v2410`](#supported-versions) |
+| **Maintained versions** | [`v2612`, `v2606`, `v2512`, `v2506`, `v2410`](#supported-versions) |
 | **License**             | [MIT](./LICENSE)                                          |
 
 ### Table of Contents
@@ -279,6 +279,7 @@ Each Polarion version lives on its own branch, and that branch name drives every
 
 | Branch  | Installer archive          | Published image tags      |
 | :------ | :------------------------- | :------------------------ |
+| `v2612` | `PolarionALM_2612.zip`     | `v2612`, `polarion-v2612` |
 | `v2512` | `PolarionALM_2512.zip`     | `v2512`, `polarion-v2512` |
 | `main`  | newest `PolarionALM_*.zip` | `main`, `latest`          |
 
@@ -311,6 +312,7 @@ This repository tracks roughly the same ~2-year window Siemens supports, one bra
 
 | Branch  | Status                    |
 | :------ | :------------------------ |
+| `v2612` | maintained (released)     |
 | `v2606` | maintained                |
 | `v2512` | maintained                |
 | `v2506` | maintained                |
@@ -376,6 +378,8 @@ These defaults target local development: the wildcard CORS origins and visible s
 | `POLARION_COPILOT_USERS` | Comma-separated user IDs that get a Polarion Copilot add-on seat in the license `users` file (existing Copilot seats are replaced). | _(unset → untouched)_ |
 | `POLARION_COPILOT_LICENSE` | Seat type used for `POLARION_COPILOT_USERS`: `concurrent` or `named`. | `concurrent` |
 | `POLARION_RUNTIME_PROPERTIES` | Global **Configuration Properties** (runtime properties, e.g. `copilot.model.*`), separated by newlines or `;`. Each key is committed to the repository's `/.polarion/context.properties` **only if it is not defined there yet**, so later changes in the UI win. Values must not contain `;`. Never put secrets here. | _(unset → untouched)_ |
+| `BASE_URL_REWRITE` | `false` turns off the Apache filter that rewrites Polarion's fixed `base.url` (`http://localhost/`) in JSON/HTML answers to the host:port the client used. **On by default**: any published host port works without extra parameters (REST `links`, Apps, core plugins). `base.url` itself stays `http://localhost`. | `true` |
+| `BASE_URL` | Production behind a domain or reverse proxy: public URL as `scheme://host[:port]`, e.g. `https://polarion.example.com`. Written into `base.url` on every start (emails, jobs, exports and REST links then carry it) and replaces the Host-based filter. Invalid values are ignored with a warning. Unset = `http://localhost` plus the per-request filter. | unset |
 | `TZ`               | Container clock timezone (IANA name, e.g. `Europe/Berlin`). **Auto-detected by default** — `polarionctl.sh` detects and passes it; the `docker run`/Compose examples pass it as `TZ` and also bind-mount `/etc/localtime` as a fallback. The mount alone is not enough on Docker Desktop (macOS/Windows), which serves it from its Linux VM (UTC); the container then logs a NOTE. A `docker run` without `TZ` or the mount stays on UTC and logs a warning. Set `TZ`/`POLARION_TZ` to force a different zone. Version-branch images built before 2026-10-13 don't auto-detect at all (re-pull). | _(auto-detected)_             |
 
 ### Polarion Copilot & SALT Licensing
@@ -529,7 +533,22 @@ Every push to `main`/a version branch additionally runs [`.github/workflows/buil
 
 - **Common questions:** see the [FAQ](./docs/FAQ.md) (build and pull, start and access, data and shutdown, timezone).
 - **Port Conflicts:** Ensure ports 80, 5005, and 5433 are free. The built-in Mailpit web UI is published on host port **8025**; SMTP is handled inside the container, so port 25 is not published unless you explicitly add `-p 25:25`.
+- **Host port other than 80:** nothing to configure. An Apache filter (`config/baseurl.lua`) rewrites `http://localhost/` in JSON/HTML answers to the host and port of the request, so `-p 8080:80` just works (REST paging links, Polarion Apps, core plugins). IPv6 literal hosts (`[::1]`) are not supported by Polarion itself. Set `BASE_URL_REWRITE=false` to switch it off.
 - **Memory:** This repo defaults Polarion to `4g` container RAM and a `3g` JVM heap so the process still has native headroom. Increase only if a specific workload requires it.
 - **Apple `container` builder:** `bash scripts/polarionctl.sh build-image` starts the builder on demand with an `8g` cap and stops it again after the image build finishes.
 - **Apple `container` first start:** A cold `linux/amd64` start on Apple silicon can spend multiple minutes in image unpacking before the container becomes visible or HTTP responds.
 - **Access Denied:** If pulling `ghcr.io/...` fails, ensure you have requested and been granted access by the owner, or build locally (Option A).
+
+## Polarion 2612: MCP server and Applications
+
+The image enables the new 2612 features by default. `com.siemens.polarion.mcp.enabled` is set on every branch by `entrypoint.d/04-configure-properties.sh` at each start (older Polarion versions ignore it); `polarionapp.enabled` is seeded once on 2612+ only if it is not yet defined in `context.properties`, so a value changed later persists:
+
+| Property | Purpose |
+| :--- | :--- |
+| `com.siemens.polarion.mcp.enabled=true` | Official MCP server at `http://localhost/polarion/mcp/` (authenticate as a Polarion user with a token) |
+| `polarionapp.enabled=true` (global configuration property, seeded into `context.properties`; `POLARION_APPS_ENABLED=false` skips it) | Polarion Applications (navigation topic, sidebar, Work Item form panel); upload ZIPs in Global Administration → Applications |
+| `com.siemens.polarion.rest.enabled=true` + `...restApiToken.enabled=true` | Already default; both features require REST with token authentication |
+
+Polarion 2612 generates a random admin password at install time. `entrypoint.d/08-reset-admin-password.sh` resets it to the documented default `admin` at first start, only while the stored password still equals the generated one; a password changed in Polarion is never touched.
+
+2612 is an Early Access build for testing only, not for production use.

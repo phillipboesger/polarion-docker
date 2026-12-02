@@ -18,8 +18,35 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+### Changed
+
+- Polarion 2612 is released: the README no longer calls `v2612` early access. The released Linux ZIP is byte-identical to the EA build already used (3.26.12), so no image rebuild is needed.
+
+## [2026-11-27]
+
+### Fixed
+
+- Per-request base URL did not rewrite proxied Polarion answers (REST `links`): `polarion.conf`'s DEFLATE
+  `<Location>` replaced the filter, and Polarion gzips REST JSON. The filter now loads as
+  `zz-polarion-baseurl.conf`, chains in front of DEFLATE and stops the backend from gzipping.
+- Polarion Apps (GWT-RPC clients) on a host port other than 80 lost the port: their answers also carry
+  the bare string value `"http://localhost"` (no trailing slash), which the base URL filter only
+  rewrote with a trailing slash. The filter now replaces the exact quoted bare value too, chunk-boundary safe.
+
+## [2026-11-21]
+
 ### Added
 
+- Per-request base URL: an Apache `mod_lua` output filter (`config/baseurl.lua`) rewrites Polarion's fixed
+  `http://localhost/` in JSON/HTML answers to the host:port of the request, so any published host port
+  works without extra parameters (REST links, Polarion Apps, core plugins). `base.url` stays
+  `http://localhost`; `BASE_URL_REWRITE=false` disables it.
+- Opt-in `BASE_URL=https://polarion.example.com` for production: sets `base.url` (also for emails and background jobs) and replaces the Host-based filter.
+- Polarion 2612 EA support: new `v2612` version branch (`PolarionALM_2612.zip`) and default-on
+  `com.siemens.polarion.mcp.enabled` (MCP server) and `polarionapp.enabled` (Polarion Applications).
+  Polarion 2612 generates a random admin password into its Secrets Manager; `entrypoint.d/08-reset-admin-password.sh`
+  resets it to the documented `admin` while it is still the generated one (keeps `/repo-local` and `admin/admin` working).
+  Note: `main` builds the newest installer ZIP, so it now builds 2612 EA.
 - `docs/FAQ.md` with answers to recurring questions (build and pull, start and access,
   data and shutdown, timezone), linked from the README's Troubleshooting section.
 

@@ -21,18 +21,8 @@ UI at `http://localhost:8080/` after startup completes. Branch/tag model: "Image
 
 ## Playwright and automation
 
-- Use the CLI wrapper when available: `export PWCLI="${PWCLI:-./scripts/playwright_cli.sh}"`.
-- Always login before running capture scripts:
-
-```bash
-# 1) ensure Polarion is up and reachable
-# 2) run login script (creates session cookie)
-node login.js
-# 3) run capture pages
-node capture-pages.js
-```
-
-- Snapshot frequently when using the CLI to keep element refs stable. Save artifacts under `output/playwright/` (screenshots, traces, PDFs).
+- Log in before running capture scripts, once Polarion is up and reachable.
+- Snapshot frequently when using the Playwright CLI to keep element refs stable. Save artifacts under `output/playwright/` (screenshots, traces, PDFs).
 - Prefer CLI-first workflows for quick iteration; use `playwright-interactive` only when session persistence is required.
 
 ## Development flow
@@ -40,13 +30,13 @@ node capture-pages.js
 1. Build the image locally.
 2. Start the container with `-v "$PWD/data":/data:ro` and the needed env vars.
 3. Wait for the endpoint (`curl -sS http://localhost:8080/`).
-4. Run `node login.js` (or equivalent) to create a session.
+4. Log in to create a session.
 5. Run capture/test scripts. For an agent in a second container, use a network:
 
 ```bash
 docker network create polarion-net
 docker run -d --network polarion-net --name polarion-dev -p 8080:80 -v "$PWD/data":/data:ro "${POLARION_IMAGE:-polarion:local}"
-docker run --rm --network polarion-net my-agent-image:latest node run-capture.js --host http://polarion-dev
+docker run --rm --network polarion-net <your-agent-image>   # reaches http://polarion-dev
 ```
 
 ## Logs and debugging
@@ -60,7 +50,7 @@ Or `docker logs -f polarion-dev`. The repository includes VS Code tasks for live
 ## Layout
 
 - `data/`: Polarion ZIP(s), mounted read-only at runtime.
-- `scripts/`: helper scripts (downloaders, redeploy helpers, wrappers).
+- `scripts/`: helper scripts (downloader, redeploy helper, runtime wrapper).
 - `output/playwright/`: Playwright artifacts.
 
 ## Troubleshooting
