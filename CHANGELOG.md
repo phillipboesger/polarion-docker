@@ -40,7 +40,9 @@ commit, then `git tag <date> && git push origin <date>` and
   monitor database are unchanged in both profiles. Note: `prod` is hardened, not
   production-ready (root user, default database passwords, PostgreSQL data lost on
   `docker rm`); settings already stored on a reused repository volume (Configuration
-  Properties) are not changed by a profile. Covered by a new `profile-tests` CI job; README
+  Properties) are not changed by a profile. Compose files now pass `SMTP_HOST`, `SMTP_PORT` and `MAILPIT_EMBEDDED` through from the host
+  shell or `.env`: values set there, ignored before, now take effect (mail may reach a real
+  server). Covered by a new `profile-tests` CI job; README
   has a new "Configuration profiles" section.
 - Polarion Scripting is fully usable out of the box: the entrypoint idempotently creates the
   PostgreSQL role and database `scripting` (`scripting` / `scripting`) for the Script Monitor

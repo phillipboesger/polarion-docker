@@ -408,13 +408,15 @@ bash scripts/polarionctl.sh start --profile prod   # flag beats the environment 
 POLARION_PROFILE=prod bash scripts/polarionctl.sh start
 ```
 
-Unset or empty `POLARION_PROFILE` means `dev`, which behaves exactly as this image always did. Anything else (a typo) stops the container before anything is configured: `entrypoint.d/00-load-profile.sh` prints the valid values, `polarion_starter.sh` exits before any later entrypoint script runs, and `polarionctl.sh` rejects an invalid profile before docker is ever called.
+Unset or empty `POLARION_PROFILE` means `dev`, which behaves exactly as this image always did. Anything else (a typo) stops the container before any service is configured: `entrypoint.d/00-load-profile.sh` prints the valid values, `polarion_starter.sh` exits before any later entrypoint script runs, and `polarionctl.sh` rejects an invalid profile before docker is ever called. With `--restart unless-stopped` (Compose, `polarionctl.sh`) a typo shows up as a restart loop.
 
 **Explicit values beat the profile.** A setting you pass yourself always wins, whichever profile is active: `JDWP_ENABLED=true` with `POLARION_PROFILE=prod` re-enables debugging, `MAILPIT_EMBEDDED=false` with `dev` disables the catcher, `SMTP_HOST`, and `POLARION_RESET_ADMIN_PASSWORD=true|false` work the same way. Compose forwards `POLARION_PROFILE`, `POLARION_RESET_ADMIN_PASSWORD`, `JDWP_ENABLED`, `MAILPIT_EMBEDDED` and `SMTP_HOST`/`SMTP_PORT` as bare pass-through, so setting them on the host shell is enough.
 
-**Changing the profile means recreating the container.** Most profile effects are applied at every container start (`polarion.properties`, PostgreSQL config, Mailpit, JDWP), but a plain `docker start` also keeps a dev PostgreSQL listening config if the switch happens there; the entrypoint converges a dev-to-prod switch on the next start, but `docker rm` + a fresh `docker run` (or `polarionctl.sh start`, which recreates) is the clean way. Note: settings already stored on a reused repository volume (Configuration Properties such as `scripting.httpClient.allowedHosts`) are **not** changed by a profile; they are only seeded once and later changes in Administration → Configuration Properties win.
+**Changing the profile means recreating the container** (`docker rm` plus a new `docker run`, or `polarionctl.sh start`): the environment is fixed when a container is created, so `docker start` always keeps the old profile. Settings already stored on a reused repository volume (Configuration Properties such as `scripting.httpClient.allowedHosts`) are **not** changed by a profile.
 
-**Honest limits: `prod` is hardened, not production-ready.** The container still runs as root (the Apache/SVN permission model depends on it, see issue #89), the bundled PostgreSQL keeps its documented default credentials internally, and PostgreSQL index data is lost on `docker rm` (only the SVN and extensions volumes survive). Treat `prod` as "less exposed by default", not as a supported internet-facing deployment.
+**Check that `prod` is really active.** An image or version tag built without profile support ignores `POLARION_PROFILE` and runs with developer settings. The startup log (`docker logs polarion`) must contain `Polarion configuration profile: prod`.
+
+**Honest limits: `prod` is hardened, not production-ready.** The container still runs as root (the Apache/SVN permission model depends on it, see issue #89), the bundled PostgreSQL keeps its documented default credentials internally, and PostgreSQL index data is lost on `docker rm` (only the SVN and extensions volumes survive). On 2606 and older the `admin`/`admin` login stays in `prod` too: change it yourself. Treat `prod` as "less exposed by default", not as a supported internet-facing deployment.
 
 **The generated admin password on 2612+ in prod.** Polarion 2612 generates a random admin password into its Secrets Manager; the dev profile resets it to the documented `admin`, the prod profile keeps the generated secret. Read it inside the container:
 
@@ -549,8 +551,8 @@ Limits and caveats (developer defaults):
 - A single script may run **60 s**, all scripts together **120 s** per cycle; monitor history is kept **720 h** (30 days).
 - There is **no step debugger** — develop scripts with `console.log` and the `log4j-scripts-*.log` files.
 - The Script Monitor **history is lost with the container**: it lives in the container's own PostgreSQL, which is not a persisted volume. Scripts themselves are repository content and survive; the history rebuilds as monitored scripts run again.
-- **Do not expose these defaults to an untrusted network.** The monitor database password is the fixed development default `scripting`, and the container's PostgreSQL accepts password logins from any address. The compose files publish port 5433 on `127.0.0.1` only, but the `docker run` examples above (`-p 5433:5433`) and `polarionctl.sh` on Docker publish it on **all** host interfaces. Use `-p 127.0.0.1:5433:5433` or omit the mapping.
-- Port 80 is published on all host interfaces too. With the default `admin` password, anyone who can reach it can run scripts through `/polarion/scripting`.
+- **Do not expose these defaults to an untrusted network.** The monitor database password is the fixed development default `scripting`, and in the `dev` profile the container's PostgreSQL accepts password logins from any address (`prod` listens on localhost only). The compose files publish port 5433 on `127.0.0.1` only, but the `docker run` examples above (`-p 5433:5433`) and `polarionctl.sh` on Docker publish it on **all** host interfaces. Use `-p 127.0.0.1:5433:5433` or omit the mapping.
+- Port 80 is published on all host interfaces too. With the default `admin` password, anyone who can reach it can run scripts through `/polarion/scripting` (`dev` profile; `prod` turns the servlet off).
 
 ### Graceful shutdown
 

@@ -910,13 +910,13 @@ jobs:
           echo "-- 04-configure-properties.sh: dev unchanged, prod hardened --"
           mkdir -p /opt/polarion/etc
           PROPS=/opt/polarion/etc/polarion.properties
-          run_chain() { # run_chain [env assignments...]: the real chain (00 then 04) against a fresh fixture
+          run_chain() { # run_chain [env assignments...]: the real chain (00 then 04); KEEP=1 reuses the file
               (
                   set +u # 04 reads bare $ALLOWED_HOSTS, which only exists when the user passed it
                   unset POLARION_PROFILE SALT_LICENSE_SERVER POLARION_COPILOT_ENABLED SMTP_HOST SMTP_PORT MAILPIT_EMBEDDED
                   if [ "$#" -gt 0 ]; then export "$@"; fi
                   set -- # bash's `source` inherits the caller's positional params; 04 reads them for ALLOWED_HOSTS
-                  printf '# End property file\n' > "$PROPS"
+                  [ -n "${KEEP:-}" ] || printf '# End property file\n' > "$PROPS"
                   source "$EP/00-load-profile.sh"
                   source "$EP/04-configure-properties.sh"
               ) > /tmp/p04.log 2>&1
@@ -970,9 +970,12 @@ jobs:
           run_chain "POLARION_PROFILE=prod" "SMTP_HOST=mail.example.com"
           expect_prop "prod explicit SMTP_HOST" "announcer.smtp.host=mail.example.com"
           run_chain "POLARION_PROFILE=dev"
-          run_chain "POLARION_PROFILE=prod"
+          run_chain "POLARION_PROFILE=prod" "KEEP=1"
           expect_prop "dev->prod switch" "com.siemens.polarion.rest.swaggerUi.enabled=false"
           expect_prop "dev->prod cors removed" "com.siemens.polarion.rest.cors.allowedOrigins=*" 0
+          printf 'com.siemens.polarion.rest.cors.allowedOrigins=https://app.example\n' >> "$PROPS"
+          run_chain "POLARION_PROFILE=prod" "KEEP=1"
+          expect_prop "prod keeps an operator's own CORS origin" "com.siemens.polarion.rest.cors.allowedOrigins=https://app.example"
           ok "prod hardening applied, idempotent on restart, wins after a dev start on the same file, explicit SMTP_HOST still configured"
 
           echo "-- 01-configure-postgres.sh + 02-start-postgres.sh: dev open, prod localhost-only --"
@@ -1004,6 +1007,7 @@ jobs:
           ( export POLARION_PROFILE=prod; source "$EP/02-start-postgres.sh" ) >/dev/null 2>&1
           for _ in $(seq 1 30); do sudo -u postgres "$PG_BIN/pg_isready" -h 127.0.0.1 -p 5433 >/dev/null 2>&1 && break; sleep 1; done
           sudo -u postgres "$PG_BIN/pg_isready" -h 127.0.0.1 -p 5433 || fail "prod: internal TCP via localhost:5433 must still work"
+          if sudo -u postgres "$PG_BIN/pg_isready" -h "$(hostname -i | cut -d' ' -f1)" -p 5433; then fail "prod: PostgreSQL answers on the container's network address"; fi
           grep -qxF "listen_addresses = 'localhost'" /tmp/pgdata/postgresql.conf || fail "02-start-postgres.sh must not override 01's listen_addresses"
           sudo -u postgres "$PG_BIN/pg_ctl" -D /tmp/pgdata -m fast stop >/dev/null 2>&1
           ok "prod: PostgreSQL reachable via localhost:5433 inside the container, 02 does not override the listening config"

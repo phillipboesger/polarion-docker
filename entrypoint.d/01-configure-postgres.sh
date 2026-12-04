@@ -45,10 +45,9 @@ else
 fi
 
 # Configure pg_hba.conf. dev allows external connections (access to all databases including
-# history); prod adds no external rule, and removes one a previous dev start appended, so
-# switching dev -> prod also closes an already-open port even across a plain docker start
-# (not a recreate). The database's own localhost rule (initdb default) stays, which is what
-# Polarion and the Script Monitor connect through.
+# history); prod adds no external rule and removes one already present in the data
+# directory. The database's own localhost rule (initdb default) stays, which is what Polarion
+# and the Script Monitor connect through.
 PG_HBA="/opt/polarion/data/postgres-data/pg_hba.conf"
 if [ -f "$PG_HBA" ]; then
     if [[ "${POLARION_PROFILE:-dev}" == "prod" ]]; then
