@@ -116,6 +116,23 @@ for param in "${PARAMS[@]}"; do
     add_or_update_param "$param"
 done
 
+# Configuration profile hardening (see entrypoint.d/00-load-profile.sh). prod tightens the
+# dev-friendly defaults above; each value is written via add_or_update_param, so it also
+# replaces a value a previous dev start left in the file. The wildcard CORS lines are
+# deleted outright: in prod they must not exist at all, not even as a leftover of an
+# earlier dev start (e.g. a dev -> prod profile switch across a plain `docker start`
+# instead of a container recreate).
+if [[ "${POLARION_PROFILE:-dev}" == "prod" ]]; then
+    echo "Applying prod profile hardening to $FILE..."
+    add_or_update_param "com.siemens.polarion.rest.swaggerUi.enabled=false"
+    add_or_update_param "com.siemens.polarion.ui.showStackTraces=false"
+    add_or_update_param "com.polarion.scripting.servlet.enabled=false"
+    add_or_update_param "com.siemens.polarion.scripting.maxScriptExecutionTime=10"
+    add_or_update_param "com.siemens.polarion.scripting.maxTotalScriptsExecutionTime=10"
+    add_or_update_param "com.siemens.polarion.scripting.monitoringDb.preserveHours=168"
+    sed -i '/^com\.siemens\.polarion\.rest\.cors\.allowedOrigins=/d; /^com\.siemens\.polarion\.tomcat\.cors\./d' "$FILE"
+fi
+
 # Add end marker back
 echo "# End property file" >> "$FILE"
 

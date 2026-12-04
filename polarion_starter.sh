@@ -4,7 +4,9 @@
 # This script configures and starts all necessary services for Polarion
 # It delegates modular tasks to scripts found in /opt/polarion/entrypoint.d/
 
-ENTRYPOINT_DIR="/opt/polarion/entrypoint.d"
+# Default can be overridden for tests (CI runs the real starter against a scratch
+# entrypoint.d with stub scripts); normal containers always use the image default.
+ENTRYPOINT_DIR="${ENTRYPOINT_DIR:-/opt/polarion/entrypoint.d}"
 # Same values entrypoint.d/02-start-postgres.sh uses; kept here too (not sourced from it)
 # so shutdown() can still stop Postgres even if 02-start-postgres.sh never ran this boot.
 PG_BIN="/usr/lib/postgresql/current/bin"
@@ -38,6 +40,16 @@ if [ -d "$ENTRYPOINT_DIR" ]; then
             else
                 rc=$?
                 echo "!!! FAILED ($rc): $script" >&2
+                # The profile selection is the one fatal step: with an invalid
+                # POLARION_PROFILE the later scripts would apply a half-decided
+                # configuration, so stop before any of them runs (exit 1 ends the
+                # container). Every other script may fail non-fatally as before.
+                case "$(basename "$script")" in
+                    00-load-profile.sh)
+                        echo "FATAL: profile selection failed; refusing to start with an unvalidated configuration." >&2
+                        exit 1
+                        ;;
+                esac
                 failed="${failed} $(basename "$script")"
             fi
         fi

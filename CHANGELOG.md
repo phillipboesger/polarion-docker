@@ -20,6 +20,28 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ### Added
 
+- Configuration profiles `dev` (default) and `prod`, selected with `POLARION_PROFILE`
+  (`docker run -e POLARION_PROFILE=prod`, bare Compose pass-through, or
+  `scripts/polarionctl.sh start --profile prod`): `prod` hardens the dev-friendly defaults
+  in one switch. JDWP remote debugging off, Swagger UI and UI stack traces off, the ad hoc
+  `/polarion/scripting` servlet off, script execution limits 10 s / 10 s (was 60 s / 120 s),
+  Script Monitor history 168 h (was 720 h), the wildcard REST/Tomcat CORS lines not written
+  at all, PostgreSQL listening on localhost only (no `host all all 0.0.0.0/0 md5` rule;
+  Polarion and the Script Monitor keep working via localhost:5433), the built-in Mailpit
+  catcher off (an explicit `SMTP_HOST` is still configured), and on Polarion 2612+ the
+  generated admin password kept instead of reset to `admin`
+  (`POLARION_RESET_ADMIN_PASSWORD=false|true` overrides). Unset or empty means `dev`, which
+  behaves exactly as before; any other value stops the container before anything is
+  configured (`entrypoint.d/00-load-profile.sh` names the valid values,
+  `polarion_starter.sh` exits before any later entrypoint script runs, and `polarionctl.sh`
+  rejects it before docker is called). An explicitly passed setting
+  (`JDWP_ENABLED`, `MAILPIT_EMBEDDED`, `SMTP_HOST`, `POLARION_RESET_ADMIN_PASSWORD`) always
+  beats the profile. REST API, token auth, MCP, scripting engine, scheduled scripts and the
+  monitor database are unchanged in both profiles. Note: `prod` is hardened, not
+  production-ready (root user, default database passwords, PostgreSQL data lost on
+  `docker rm`); settings already stored on a reused repository volume (Configuration
+  Properties) are not changed by a profile. Covered by a new `profile-tests` CI job; README
+  has a new "Configuration profiles" section.
 - Polarion Scripting is fully usable out of the box: the entrypoint idempotently creates the
   PostgreSQL role and database `scripting` (`scripting` / `scripting`) for the Script Monitor
   (Administration → Scripting; new `entrypoint.d/03-configure-script-monitor-db.sh`), and

@@ -23,7 +23,24 @@ services:
       - POLARION_HOME=/polarion_root
       - JAVA_OPTS=-Xmx3g -Xms3g
       - ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0
-      - JDWP_ENABLED=true
+      # Configuration profile (see the README's "Configuration profiles" section): unset or
+      # empty = dev; start with POLARION_PROFILE=prod docker compose up -d for hardened
+      # defaults. Bare pass-through, like TZ.
+      - POLARION_PROFILE
+      # 2612+: reset the generated admin password to "admin" (dev default). Bare pass-through;
+      # an explicit true/false always beats the profile.
+      - POLARION_RESET_ADMIN_PASSWORD
+      # JDWP debugging. Bare pass-through: unset = the profile decides (dev: on, prod: off).
+      # Start with JDWP_ENABLED=true|false docker compose up -d to force a value.
+      - JDWP_ENABLED
+      # The built-in Mailpit catcher runs by default and captures Polarion's outgoing
+      # notification mail (open http://localhost:8025). To route mail to a real server
+      # instead, set SMTP_HOST/SMTP_PORT here; to disable the catcher, set MAILPIT_EMBEDDED=false.
+      # Bare pass-through, so MAILPIT_EMBEDDED=true|false on the host shell beats the profile.
+      - MAILPIT_EMBEDDED
+      # Bare pass-through for a real mail server (see above); unset = built-in catcher.
+      - SMTP_HOST
+      - SMTP_PORT
       # Container clock timezone. Bare "TZ" passes the host shell's value through only if
       # set there ("TZ=${TZ:-}" would set an empty string, which glibc/the JVM treat as UTC).
       # Start with TZ="$(readlink /etc/localtime | sed 's#.*zoneinfo/##')" docker compose up -d:
