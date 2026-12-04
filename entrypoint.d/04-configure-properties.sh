@@ -19,6 +19,20 @@ OTHER_PARAMS=(
     # Polarion 2612+: official MCP server (/polarion/mcp/, needs the REST API with token auth
     # above). Older versions ignore it. Polarion Applications are enabled in 06-configure-copilot.sh.
     "com.siemens.polarion.mcp.enabled=true"
+    # Polarion Scripting usable out of the box: engine, scheduled scripts, the ad hoc
+    # /polarion/scripting servlet (admins), the Script Monitor database (role/database
+    # 'scripting', created by 03-configure-script-monitor-db.sh) and generous developer
+    # execution limits. Older Polarion versions without these features ignore them.
+    # NOTE: scripting.httpClient.allowedHosts deliberately NOT here — it is a repository
+    # Configuration Property, seeded by 06-configure-copilot.sh. And
+    # com.polarion.scripting.allowedSecurityServiceMethods stays unset (blocked).
+    "com.siemens.polarion.scripting.enabled=true"
+    "com.siemens.polarion.scripting.scheduledScripts.enabled=true"
+    "com.siemens.polarion.scripting.monitoringDb.connectionUri=postgresql://scripting:scripting@localhost:5433/scripting"
+    "com.siemens.polarion.scripting.monitoringDb.preserveHours=720"
+    "com.siemens.polarion.scripting.maxScriptExecutionTime=60"
+    "com.siemens.polarion.scripting.maxTotalScriptsExecutionTime=120"
+    "com.polarion.scripting.servlet.enabled=true"
 )
 
 # Configure allowed hosts for Tomcat service
@@ -99,8 +113,24 @@ add_or_update_param() {
 
 # Apply all parameters to the properties file
 for param in "${PARAMS[@]}"; do
+    # prod never writes the wildcard CORS values, so an operator's own origin is not overwritten.
+    if [[ "${POLARION_PROFILE:-dev}" == "prod" && "$param" == *cors*"=*" ]]; then continue; fi
     add_or_update_param "$param"
 done
+
+# Configuration profile hardening (see entrypoint.d/00-load-profile.sh). prod tightens the
+# dev-friendly defaults above. Only wildcard CORS lines are removed, so an operator's own
+# restrictive origin stays.
+if [[ "${POLARION_PROFILE:-dev}" == "prod" ]]; then
+    echo "Applying prod profile hardening to $FILE..."
+    add_or_update_param "com.siemens.polarion.rest.swaggerUi.enabled=false"
+    add_or_update_param "com.siemens.polarion.ui.showStackTraces=false"
+    add_or_update_param "com.polarion.scripting.servlet.enabled=false"
+    add_or_update_param "com.siemens.polarion.scripting.maxScriptExecutionTime=10"
+    add_or_update_param "com.siemens.polarion.scripting.maxTotalScriptsExecutionTime=10"
+    add_or_update_param "com.siemens.polarion.scripting.monitoringDb.preserveHours=168"
+    sed -i '/^com\.siemens\.polarion\.rest\.cors\.allowedOrigins=\*$/d; /^com\.siemens\.polarion\.tomcat\.cors\.[A-Za-z]*=\*$/d' "$FILE"
+fi
 
 # Add end marker back
 echo "# End property file" >> "$FILE"
