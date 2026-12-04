@@ -835,10 +835,9 @@ jobs:
           # REAL 04-configure-properties.sh / 06-configure-java.sh / 08-reset-admin-password.sh /
           # 60-mailpit.sh are sourced against fixtures for the dev/prod value assertions.
           # polarionctl.sh runs against a mocked docker CLI (never a real start).
-          mkdir -p /tmp/profile-test-ctx
-          cp entrypoint.d/*.sh /tmp/profile-test-ctx/
+          mkdir -p /tmp/profile-test-ctx/entrypoint.d /tmp/profile-test-ctx/scripts
+          cp entrypoint.d/*.sh /tmp/profile-test-ctx/entrypoint.d/
           cp polarion_starter.sh /tmp/profile-test-ctx/
-          mkdir -p /tmp/profile-test-ctx/scripts
           cp scripts/polarionctl.sh scripts/polarion-runtime-lib.sh /tmp/profile-test-ctx/scripts/
 
           cat > /tmp/profile-test-ctx/run-tests.sh <<'EOF'
