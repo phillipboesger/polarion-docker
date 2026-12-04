@@ -1,5 +1,8 @@
 #!/bin/bash
 # Start PostgreSQL database
+# Deliberately starts with only `-p`/`-k` overrides: listen_addresses and pg_hba.conf come
+# from entrypoint.d/01-configure-postgres.sh (profile-dependent, localhost-only in prod) and
+# must not be overridden here.
 PG_BIN="/usr/lib/postgresql/current/bin"
 PGDATA="/opt/polarion/data/postgres-data"
 PG_PORT=5433
