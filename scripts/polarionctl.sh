@@ -121,6 +121,10 @@ case "${action}" in
 		if [ -n "${SMTP_HOST:-}" ]; then extra_env_args+=(-e "SMTP_HOST=${SMTP_HOST}"); fi
 		if [ -n "${SMTP_PORT:-}" ]; then extra_env_args+=(-e "SMTP_PORT=${SMTP_PORT}"); fi
 		if [ -n "${MAILPIT_EMBEDDED:-}" ]; then extra_env_args+=(-e "MAILPIT_EMBEDDED=${MAILPIT_EMBEDDED}"); fi
+		# Optional scripting override: outbound HTTP hosts Polarion scripts may call
+		# (scripting.httpClient.allowedHosts runtime property). Only forwarded when set,
+		# so default starts are unchanged (the image then seeds http://localhost).
+		if [ -n "${SCRIPTING_ALLOWED_HOSTS:-}" ]; then extra_env_args+=(-e "SCRIPTING_ALLOWED_HOSTS=${SCRIPTING_ALLOWED_HOSTS}"); fi
 		# POLARION_TZ is auto-detected from this host by polarion-runtime-lib.sh; set it (or
 		# plain TZ) before calling this script to force a different zone instead.
 		if [ -n "${POLARION_TZ}" ]; then

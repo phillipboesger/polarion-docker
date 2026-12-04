@@ -600,6 +600,50 @@ jobs:
 
           ( export POLARION_RUNTIME_PROPERTIES='copilot.default.model=x' POLARION_SVN_REPO=/nonexistent; run06 ) && fail "missing repository must fail"
           ok "missing repository reported"
+
+          # --- 06: scripting.httpClient.allowedHosts seeding ------------------------------------------
+          # Outbound HTTP for Polarion scripts is a Configuration Property (repository
+          # context.properties), not a polarion.properties entry. Seeded with the default
+          # appended after the user's POLARION_RUNTIME_PROPERTIES, like polarionapp.enabled.
+          ctx_repo() { svnlook cat "$1" .polarion/context.properties 2>/dev/null; }
+          fresh_repo() { local r="/opt/polarion/data/svn/repo-$1"; rm -rf "$r"; svnadmin create "$r"; echo "$r"; }
+
+          r1="$(fresh_repo default)"; ( unset SCRIPTING_ALLOWED_HOSTS POLARION_RUNTIME_PROPERTIES; export POLARION_SVN_REPO="$r1"; run06 ) || fail "default scripting seeding failed"
+          ctx_repo "$r1" | grep -qx 'scripting.httpClient.allowedHosts=http://localhost' || fail "default allowedHosts not seeded"
+          [ "$(ctx_repo "$r1" | grep -c '^scripting.httpClient.allowedHosts=')" = 1 ] || fail "duplicate allowedHosts lines"
+          ok "default scripting.httpClient.allowedHosts seeded"
+
+          r2="$(fresh_repo override)"; ( export SCRIPTING_ALLOWED_HOSTS=http://ci-server:8443 POLARION_SVN_REPO="$r2"; run06 ) || fail "override seeding failed"
+          ctx_repo "$r2" | grep -qx 'scripting.httpClient.allowedHosts=http://ci-server:8443' || fail "SCRIPTING_ALLOWED_HOSTS override not seeded"
+          ok "SCRIPTING_ALLOWED_HOSTS override wins"
+
+          r3="$(fresh_repo explicit)"; prop='scripting.httpClient.allowedHosts=http://explicit.example'
+          ( export POLARION_RUNTIME_PROPERTIES="$prop" POLARION_SVN_REPO="$r3"; run06 ) || fail "explicit seeding failed"
+          ctx_repo "$r3" | grep -qx 'scripting.httpClient.allowedHosts=http://explicit.example' || fail "explicit POLARION_RUNTIME_PROPERTIES value must win"
+          [ "$(ctx_repo "$r3" | grep -c '^scripting.httpClient.allowedHosts=')" = 1 ] || fail "appended default must not duplicate the explicit value"
+          ok "explicit runtime property wins over the appended default"
+
+          r4="$(fresh_repo inject-newline)"; ( export SCRIPTING_ALLOWED_HOSTS=$'http://ok\nevilProp=pwned' POLARION_SVN_REPO="$r4"; run06 )
+          ctx_repo "$r4" | grep -qx 'scripting.httpClient.allowedHosts=http://localhost' || fail "newline in SCRIPTING_ALLOWED_HOSTS must fall back to the default"
+          ctx_repo "$r4" | grep -q 'evilProp' && fail "newline-injected runtime property was written"
+          r5="$(fresh_repo inject-semicolon)"; ( export SCRIPTING_ALLOWED_HOSTS='http://ok;evilProp=pwned' POLARION_SVN_REPO="$r5"; run06 )
+          ctx_repo "$r5" | grep -qx 'scripting.httpClient.allowedHosts=http://localhost' || fail "';' in SCRIPTING_ALLOWED_HOSTS must fall back to the default"
+          ctx_repo "$r5" | grep -q 'evilProp' && fail "';'-injected runtime property was written"
+          ok "injection attempts rejected, default used"
+
+          r7="$(fresh_repo inject-cr)"; ( export SCRIPTING_ALLOWED_HOSTS=$'http://ok\revilProp=pwned' POLARION_SVN_REPO="$r7"; run06 )
+          ctx_repo "$r7" | grep -qx 'scripting.httpClient.allowedHosts=http://localhost' || fail "carriage return in SCRIPTING_ALLOWED_HOSTS must fall back to the default"
+          ctx_repo "$r7" | grep -q 'evilProp' && fail "carriage-return-injected runtime property was written"
+
+          r6="$(fresh_repo keep)"; ( export SCRIPTING_ALLOWED_HOSTS=http://first.example POLARION_SVN_REPO="$r6"; run06 )
+          rev="$(svnlook youngest "$r6")"
+          ( export SCRIPTING_ALLOWED_HOSTS=http://second.example POLARION_SVN_REPO="$r6"; run06 ) > /tmp/keep.log 2>&1
+          grep -q "SCRIPTING_ALLOWED_HOSTS is ignored.*http://first.example" /tmp/keep.log || fail "no warning for a value that cannot take effect"
+          ( export SCRIPTING_ALLOWED_HOSTS=http://first.example POLARION_SVN_REPO="$r6"; run06 ) > /tmp/same.log 2>&1
+          grep -q "is ignored" /tmp/same.log && fail "warning although the stored value matches"
+          [ "$(svnlook youngest "$r6")" = "$rev" ] || fail "repeat run must not commit"
+          ctx_repo "$r6" | grep -qx 'scripting.httpClient.allowedHosts=http://first.example' || fail "existing repository key must not be overwritten"
+          ok "existing repository key kept, repeat run commits nothing"
           echo "ALL COPILOT CONFIG TESTS PASSED"
           EOF
 
@@ -619,6 +663,109 @@ jobs:
 
       - name: Verify SALT switch, Copilot seats and runtime property seeding
         run: docker run --rm copilot-test:ci bash /run-tests.sh
+
+  scripting-tests:
+    name: Polarion Scripting configuration
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build isolated scripting test image
+        run: |
+          # No licensed Polarion ZIP needed: a real PostgreSQL cluster (like the image's,
+          # listening on port 5433 with a /usr/lib/postgresql/current symlink) exercises the
+          # REAL 03-configure-script-monitor-db.sh — run twice, to prove the setup is
+          # idempotent across container restarts — and the REAL 04-configure-properties.sh
+          # against a minimal polarion.properties fixture.
+          mkdir -p /tmp/scripting-test-ctx/entrypoint.d
+          cp entrypoint.d/03-configure-script-monitor-db.sh entrypoint.d/04-configure-properties.sh /tmp/scripting-test-ctx/entrypoint.d/
+
+          cat > /tmp/scripting-test-ctx/run-tests.sh <<'EOF'
+          #!/bin/bash
+          set -e
+          fail() { echo "FAIL: $*"; exit 1; }
+          ok() { echo "OK: $*"; }
+          PG_BIN=/usr/lib/postgresql/current/bin
+          PGDATA=/tmp/pgdata
+          PGPORT=5433
+          PGSOCK=/var/run/postgresql
+          mkdir -p "$PGSOCK" && chown postgres:postgres "$PGSOCK"
+          sudo -u postgres "$PG_BIN/initdb" -D "$PGDATA" --auth-local=trust --auth-host=md5 >/tmp/initdb.log 2>&1 || fail "initdb failed: $(tail -5 /tmp/initdb.log)"
+          # Mirror entrypoint.d/01-configure-postgres.sh: external TCP access with passwords,
+          # so the Script Monitor's monitoringDb.connectionUri would work as-is.
+          echo "host all all 0.0.0.0/0 md5" >> "$PGDATA/pg_hba.conf"
+          sudo -u postgres "$PG_BIN/pg_ctl" -D "$PGDATA" -l /tmp/pg.log -o "-p $PGPORT -k $PGSOCK -c listen_addresses='*'" start
+          for _ in $(seq 1 30); do sudo -u postgres "$PG_BIN/pg_isready" -h "$PGSOCK" -p $PGPORT >/dev/null 2>&1 && break; sleep 1; done
+          sudo -u postgres "$PG_BIN/pg_isready" -h "$PGSOCK" -p $PGPORT || fail "PostgreSQL not ready on port $PGPORT"
+
+          # --- 03: Script Monitor role/database, safe on every restart -------------------------------
+          . /opt/polarion/entrypoint.d/03-configure-script-monitor-db.sh || fail "03-configure-script-monitor-db.sh failed on first run"
+          . /opt/polarion/entrypoint.d/03-configure-script-monitor-db.sh || fail "03-configure-script-monitor-db.sh failed on second run"
+
+          sudo -u postgres "$PG_BIN/psql" -h "$PGSOCK" -p $PGPORT -d postgres -tAc \
+            "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='scripting'" | grep -qx scripting \
+            || fail "database 'scripting' missing or not owned by role 'scripting'"
+          sudo -u postgres "$PG_BIN/psql" -h "$PGSOCK" -p $PGPORT -d postgres -tAc \
+            "SELECT rolsuper FROM pg_roles WHERE rolname='scripting'" | grep -qx f \
+            || fail "role 'scripting' missing or unexpectedly superuser"
+          ok "role and database 'scripting' exist, owned by 'scripting', not superuser (created once, second run a no-op)"
+
+          # The Script Monitor connects over TCP with the role password, exactly like
+          # Polarion's monitoringDb.connectionUri does inside the image.
+          PGPASSWORD=scripting "$PG_BIN/psql" -h 127.0.0.1 -p $PGPORT -U scripting -d scripting \
+            -c "CREATE TABLE script_monitor_ci (id int)" >/dev/null || fail "TCP login as 'scripting' (password) or CREATE TABLE failed"
+          PGPASSWORD=scripting "$PG_BIN/psql" -h 127.0.0.1 -p $PGPORT -U scripting -d scripting \
+            -c "DROP TABLE script_monitor_ci" >/dev/null || fail "DROP TABLE as 'scripting' failed"
+          if PGPASSWORD=wrong "$PG_BIN/psql" -h 127.0.0.1 -p $PGPORT -U scripting -d scripting -c "SELECT 1" >/dev/null 2>&1; then
+            fail "TCP login with a wrong password succeeded, so the password check proves nothing"
+          fi
+          ok "role 'scripting' logs in over TCP only with its password and can create/drop tables"
+
+          # --- 04: scripting polarion.properties defaults --------------------------------------------
+          PROPS=/opt/polarion/etc/polarion.properties
+          printf 'com.siemens.polarion.license.salt.enabled=false\n# End property file\n' > "$PROPS"
+          run04() { ( unset SALT_LICENSE_SERVER POLARION_COPILOT_ENABLED; MAILPIT_EMBEDDED=false; export MAILPIT_EMBEDDED; . /opt/polarion/entrypoint.d/04-configure-properties.sh ); }
+          SCRIPTING_PARAMS=(
+            "com.siemens.polarion.scripting.enabled=true"
+            "com.siemens.polarion.scripting.scheduledScripts.enabled=true"
+            "com.siemens.polarion.scripting.monitoringDb.connectionUri=postgresql://scripting:scripting@localhost:5433/scripting"
+            "com.siemens.polarion.scripting.monitoringDb.preserveHours=720"
+            "com.siemens.polarion.scripting.maxScriptExecutionTime=60"
+            "com.siemens.polarion.scripting.maxTotalScriptsExecutionTime=120"
+            "com.polarion.scripting.servlet.enabled=true"
+          )
+          for i in 1 2; do
+            run04 >/dev/null
+            for param in "${SCRIPTING_PARAMS[@]}"; do
+              count="$(grep -cxF "$param" "$PROPS")"
+              [ "$count" = 1 ] || fail "start #$i: '$param' appears $count time(s), expected exactly 1"
+            done
+            grep -q 'allowedSecurityServiceMethods' "$PROPS" && fail "com.polarion.scripting.allowedSecurityServiceMethods must stay blocked"
+          done
+          ok "04 writes every scripting property exactly once on first and repeat start, allowedSecurityServiceMethods stays absent"
+          echo "ALL SCRIPTING TESTS PASSED"
+          EOF
+
+          cat > /tmp/scripting-test-ctx/Dockerfile <<'EOF'
+          FROM ubuntu:24.04
+          RUN apt-get -y update && \
+            apt-get -y install --no-install-recommends postgresql sudo && \
+            apt-get clean && rm -rf /var/lib/apt/lists/*
+          # Same symlink layout the real image creates (Dockerfile): PG_BIN=/usr/lib/postgresql/current/bin
+          RUN ln -sfn "$(find /usr/lib/postgresql -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)" /usr/lib/postgresql/current && \
+            mkdir -p /opt/polarion/entrypoint.d /opt/polarion/etc
+          COPY entrypoint.d/03-configure-script-monitor-db.sh entrypoint.d/04-configure-properties.sh /opt/polarion/entrypoint.d/
+          COPY run-tests.sh /run-tests.sh
+          RUN sed -i 's/\r//' /opt/polarion/entrypoint.d/*.sh /run-tests.sh && chmod +x /run-tests.sh
+          EOF
+
+          docker build -q -t scripting-test:ci /tmp/scripting-test-ctx
+          echo "✅ Scripting test image built"
+
+      - name: Verify Script Monitor database setup and scripting properties
+        run: docker run --rm scripting-test:ci bash /run-tests.sh
 
   admin-reset-tests:
     name: Admin password reset (2612+)
@@ -977,6 +1124,11 @@ jobs:
           start POLARION_DATA_VOLUME=repo_b
           grep -q -- "-v repo_b:/opt/polarion/data/svn" "$mock/log" || { cat "$mock/log"; echo "FAIL: second explicit volume ignored"; exit 1; }
           echo "OK: explicit POLARION_DATA_VOLUME / POLARION_EXTENSIONS_VOLUME win and can differ per start"
+          start
+          if grep -q -- "SCRIPTING_ALLOWED_HOSTS" "$mock/log"; then cat "$mock/log"; echo "FAIL: unset SCRIPTING_ALLOWED_HOSTS forwarded"; exit 1; fi
+          start SCRIPTING_ALLOWED_HOSTS=http://example.test
+          grep -q -- "-e SCRIPTING_ALLOWED_HOSTS=http://example.test" "$mock/log" || { cat "$mock/log"; echo "FAIL: SCRIPTING_ALLOWED_HOSTS not forwarded"; exit 1; }
+          echo "OK: SCRIPTING_ALLOWED_HOSTS forwarded only when set"
 
           echo "-- entrypoint records the Polarion version and warns on a foreign volume --"
           command -v htpasswd >/dev/null || { apt-get -qq update >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y apache2-utils >/dev/null 2>&1; }
