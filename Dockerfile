@@ -174,8 +174,10 @@ RUN --mount=type=bind,source=./data/,target=/data/ \
 # Add PostgreSQL to PATH
 ENV PATH="/usr/lib/postgresql/current/bin:${PATH}"
 
-# Set environment variables for debugging support (default: enabled)
-ENV JDWP_ENABLED="true"
+# JDWP debugging support is defaulted at container start by
+# entrypoint.d/00-load-profile.sh, not baked in here: the dev profile enables it (the
+# previous behaviour), the prod profile disables it, and an explicit -e JDWP_ENABLED=... /
+# JDWP_ENABLED=... (Compose) always wins.
 
 # Add convenience aliases for interactive root shells (see config/bash_aliases).
 # Debian-based images source ~/.bash_aliases from ~/.bashrc already; the explicit
