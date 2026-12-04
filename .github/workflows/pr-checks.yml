@@ -1033,7 +1033,8 @@ jobs:
 
           echo "-- polarionctl.sh start: --profile and forwarding with a mocked docker CLI --"
           mock="$(mktemp -d)"
-          cat > "$mock/docker" <<'EOF'
+          # Own delimiter: this heredoc sits inside the run-tests.sh one, which ends at EOF.
+          cat > "$mock/docker" <<'MOCK'
           #!/bin/bash
           echo "docker $*" >> "$MOCK_LOG"
           case "$1 ${2:-}" in
@@ -1042,7 +1043,7 @@ jobs:
               "run -d") echo mock-container-id ;;
               *) exit 1 ;;
           esac
-          EOF
+          MOCK
           chmod +x "$mock/docker"
           ctl() { # ctl [env assignments...] -- [extra polarionctl.sh args...]
               local env_args=() cli_args=() seen=false arg
