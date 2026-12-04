@@ -258,7 +258,7 @@ If you are building the image yourself (e.g. during development), use `docker-co
 docker-compose -f docker-compose.dev.yml up -d --build
 ```
 
-The dev compose file builds from the local `Dockerfile` and uses a separate `polarion_network`. All ports (80, 5005, 5433) and the `JDWP_ENABLED=true` flag are pre-configured.
+The dev compose file builds from the local `Dockerfile` and uses a separate `polarion_network`. All ports (80, 5005, 5433) are pre-configured and JDWP is enabled by default (the `dev` profile's default; pass `JDWP_ENABLED=true|false` on the host shell to force it).
 
 For production / pre-built images, continue to use the default `docker-compose.yml`.
 

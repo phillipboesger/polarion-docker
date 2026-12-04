@@ -17,7 +17,10 @@ POLARION_JDWP_PORT="${POLARION_JDWP_PORT:-5005}"
 POLARION_MAILPIT_PORT="${POLARION_MAILPIT_PORT:-8025}"
 POLARION_BIND_HOST="${POLARION_BIND_HOST:-127.0.0.1}"
 POLARION_JAVA_OPTS="${POLARION_JAVA_OPTS:--Xmx3g -Xms3g}"
-POLARION_JDWP_ENABLED="${POLARION_JDWP_ENABLED:-true}"
+# JDWP debugging. NOT defaulted: forwarded to the container only when explicitly set here,
+# so the image's configuration profile (entrypoint.d/00-load-profile.sh) decides the
+# default (dev: on, prod: off).
+POLARION_JDWP_ENABLED="${POLARION_JDWP_ENABLED:-}"
 # Container clock timezone. Auto-detected from this host below unless set explicitly here
 # (or via plain TZ) to force a different zone.
 POLARION_TZ="${POLARION_TZ:-${TZ:-}}"

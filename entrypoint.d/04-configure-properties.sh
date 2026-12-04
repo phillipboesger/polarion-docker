@@ -113,8 +113,24 @@ add_or_update_param() {
 
 # Apply all parameters to the properties file
 for param in "${PARAMS[@]}"; do
+    # prod never writes the wildcard CORS values, so an operator's own origin is not overwritten.
+    if [[ "${POLARION_PROFILE:-dev}" == "prod" && "$param" == *cors*"=*" ]]; then continue; fi
     add_or_update_param "$param"
 done
+
+# Configuration profile hardening (see entrypoint.d/00-load-profile.sh). prod tightens the
+# dev-friendly defaults above. Only wildcard CORS lines are removed, so an operator's own
+# restrictive origin stays.
+if [[ "${POLARION_PROFILE:-dev}" == "prod" ]]; then
+    echo "Applying prod profile hardening to $FILE..."
+    add_or_update_param "com.siemens.polarion.rest.swaggerUi.enabled=false"
+    add_or_update_param "com.siemens.polarion.ui.showStackTraces=false"
+    add_or_update_param "com.polarion.scripting.servlet.enabled=false"
+    add_or_update_param "com.siemens.polarion.scripting.maxScriptExecutionTime=10"
+    add_or_update_param "com.siemens.polarion.scripting.maxTotalScriptsExecutionTime=10"
+    add_or_update_param "com.siemens.polarion.scripting.monitoringDb.preserveHours=168"
+    sed -i '/^com\.siemens\.polarion\.rest\.cors\.allowedOrigins=\*$/d; /^com\.siemens\.polarion\.tomcat\.cors\.[A-Za-z]*=\*$/d' "$FILE"
+fi
 
 # Add end marker back
 echo "# End property file" >> "$FILE"

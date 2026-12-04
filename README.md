@@ -43,6 +43,7 @@ Polarion's installer is proprietary and manual to set up — PostgreSQL, Apache 
   - [Configuration \& Customization](#configuration--customization)
     - [Modular Customization](#modular-customization)
     - [Default Polarion Properties](#default-polarion-properties)
+    - [Configuration profiles](#configuration-profiles)
     - [Environment Variables](#environment-variables)
     - [Polarion Copilot \& SALT Licensing](#polarion-copilot--salt-licensing)
     - [External SVN Endpoints](#external-svn-endpoints)
@@ -371,14 +372,67 @@ To add your own configuration:
 | `com.siemens.polarion.platform.locationIndex.enabled`      | `true`                              | Enables the location index |
 | `TomcatService.request.safeListedHosts`                    | from `ALLOWED_HOSTS`                | See [Environment Variables](#environment-variables)                                                      |
 
-These defaults target local development: the wildcard CORS origins and visible stack traces are not meant for an internet-facing instance. To change one, add a script such as `90-custom-setup.sh` (see [Modular Customization](#modular-customization)); it runs after `04-configure-properties.sh` and can rewrite the value.
+These defaults target local development: the wildcard CORS origins and visible stack traces are not meant for an internet-facing instance. To change one, add a script such as `90-custom-setup.sh` (see [Modular Customization](#modular-customization)); it runs after `04-configure-properties.sh` and can rewrite the value. The [Configuration profiles](#configuration-profiles) switch a curated set of these (plus PostgreSQL and Mailpit defaults) in one go.
+
+### Configuration profiles
+
+The image ships two configuration profiles, selected with `POLARION_PROFILE`:
+
+| | `dev` (default) | `prod` |
+| :--- | :--- | :--- |
+| Purpose | Local development, unchanged behaviour | Hardened defaults for an instance reachable beyond localhost |
+| JDWP remote debugging (5005) | on (`JDWP_ENABLED=true`) | off (set `JDWP_ENABLED=true` to turn it back on) |
+| Swagger UI | on | off |
+| Stack traces in UI error dialogs | shown | hidden |
+| Ad hoc scripting servlet (`/polarion/scripting`) | on | off |
+| Script execution limits | 60 s per script, 120 s total | 10 s per script, 10 s total |
+| Script Monitor history | 720 h (30 days) | 168 h (7 days) |
+| CORS (REST and Tomcat) | wildcard `*` | not written at all |
+| PostgreSQL listening | all addresses, external access rule (`host all all 0.0.0.0/0 md5`) added | `localhost` only, no external rule (Polarion and the Script Monitor keep working via localhost:5433) |
+| Built-in Mailpit catcher | on | off (point `SMTP_HOST` at a real mail server; an explicit `SMTP_HOST` is configured in both profiles) |
+| Admin password reset to `admin` (Polarion 2612+) | on: the generated secret is reset to the documented `admin` | off: the generated admin password is kept (see below for how to read it) |
+
+Unchanged in both profiles: the REST API, token auth, the MCP server, the scripting engine, scheduled scripts, the Script Monitor database and logging.
+
+**Selecting a profile**
+
+```bash
+# docker run
+docker run -d --name polarion -e POLARION_PROFILE=prod polarion:local
+
+# Compose (bare pass-through, the value comes from the host shell)
+POLARION_PROFILE=prod docker compose up -d
+
+# polarionctl.sh
+bash scripts/polarionctl.sh start --profile prod   # flag beats the environment variable
+POLARION_PROFILE=prod bash scripts/polarionctl.sh start
+```
+
+Unset or empty `POLARION_PROFILE` means `dev`, which behaves exactly as this image always did. Anything else (a typo) stops the container before any service is configured: `entrypoint.d/00-load-profile.sh` prints the valid values, `polarion_starter.sh` exits before any later entrypoint script runs, and `polarionctl.sh` rejects an invalid profile before docker is ever called. With `--restart unless-stopped` (Compose, `polarionctl.sh`) a typo shows up as a restart loop.
+
+**Explicit values beat the profile.** A setting you pass yourself always wins, whichever profile is active: `JDWP_ENABLED=true` with `POLARION_PROFILE=prod` re-enables debugging, `MAILPIT_EMBEDDED=false` with `dev` disables the catcher, `SMTP_HOST`, and `POLARION_RESET_ADMIN_PASSWORD=true|false` work the same way. Compose forwards `POLARION_PROFILE`, `POLARION_RESET_ADMIN_PASSWORD`, `JDWP_ENABLED`, `MAILPIT_EMBEDDED` and `SMTP_HOST`/`SMTP_PORT` as bare pass-through, so setting them on the host shell is enough.
+
+**Changing the profile means recreating the container** (`docker rm` plus a new `docker run`, or `polarionctl.sh start`): the environment is fixed when a container is created, so `docker start` always keeps the old profile. Settings already stored on a reused repository volume (Configuration Properties such as `scripting.httpClient.allowedHosts`) are **not** changed by a profile.
+
+**Check that `prod` is really active.** An image or version tag built without profile support ignores `POLARION_PROFILE` and runs with developer settings. The startup log (`docker logs polarion`) must contain `Polarion configuration profile: prod`.
+
+**Honest limits: `prod` is hardened, not production-ready.** The container still runs as root (the Apache/SVN permission model depends on it, see issue #89), the bundled PostgreSQL keeps its documented default credentials internally, and PostgreSQL index data is lost on `docker rm` (only the SVN and extensions volumes survive). On 2606 and older the `admin`/`admin` login stays in `prod` too: change it yourself. Treat `prod` as "less exposed by default", not as a supported internet-facing deployment.
+
+**The generated admin password on 2612+ in prod.** Polarion 2612 generates a random admin password into its Secrets Manager; the dev profile resets it to the documented `admin`, the prod profile keeps the generated secret. Read it inside the container:
+
+```bash
+docker exec -it polarion bash -c 'cd /opt/polarion/polarion/secrets-cli && java -jar secrets-cli.jar get --key polarion.admin.user.password.key --non-interactive'
+```
+
 
 ### Environment Variables
 
 | Variable           | Description                                                                                                                                                                                                                                                                                                                             | Default                       |
 | :----------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------- |
+| `POLARION_PROFILE` | Configuration profile: `dev` (default, the image's long-standing behaviour) or `prod` (hardened defaults: JDWP, Swagger UI, stack traces, ad hoc scripting servlet and Mailpit off, CORS not written, PostgreSQL localhost-only, scripting limits 10 s/10 s, 7 days of monitor history, 2612+ admin password kept). See [Configuration profiles](#configuration-profiles). | `dev` |
 | `JAVA_OPTS`        | Java memory and VM arguments                                                                                                                                                                                                                                                                                                            | `-Xmx3g -Xms3g`               |
-| `JDWP_ENABLED`     | Enable Java Debug Wire Protocol                                                                                                                                                                                                                                                                                                         | `true`                        |
+| `JDWP_ENABLED`     | Enable Java Debug Wire Protocol. The profile decides the default (`dev`: on, `prod`: off); an explicit value beats the profile.                                                                                                                                                                                                          | profile: `true` (dev) / `false` (prod) |
+| `POLARION_RESET_ADMIN_PASSWORD` | Polarion 2612+ resets the generated admin password to the documented `admin` (the dev profile) or keeps the generated secret (the prod profile). An explicit `true`/`false` beats the profile. | profile: `true` (dev) / `false` (prod) |
 | `ALLOWED_HOSTS`    | Comma-separated list of allowed host headers                                                                                                                                                                                                                                                                                            | `localhost,127.0.0.1,0.0.0.0` |
 | `SMTP_HOST`        | Route mail to a **real** SMTP server instead of the built-in catcher. When set, the entrypoint points Polarion's `announcer.smtp.host` at it and the catcher steps aside.                                                                                                                                                               | _(unset → built-in catcher)_  |
 | `SMTP_PORT`        | SMTP port used together with `SMTP_HOST`                                                                                                                                                                                                                                                                                                | `25`                          |
@@ -446,7 +500,7 @@ After startup, Apache serves the bundled Subversion repository through two authe
 
 The container exposes port **5005** for Java remote debugging.
 
-1.  Ensure `JDWP_ENABLED` is `true`.
+1.  Ensure `JDWP_ENABLED` is `true` (it is by default in the `dev` profile; the `prod` profile turns it off unless you pass it explicitly, see [Configuration profiles](#configuration-profiles)).
 2.  Connect your IDE (Eclipse, IntelliJ, VS Code) to `localhost:5005`.
 
 Included `.vscode/launch.json` configuration:
@@ -497,8 +551,8 @@ Limits and caveats (developer defaults):
 - A single script may run **60 s**, all scripts together **120 s** per cycle; monitor history is kept **720 h** (30 days).
 - There is **no step debugger** — develop scripts with `console.log` and the `log4j-scripts-*.log` files.
 - The Script Monitor **history is lost with the container**: it lives in the container's own PostgreSQL, which is not a persisted volume. Scripts themselves are repository content and survive; the history rebuilds as monitored scripts run again.
-- **Do not expose these defaults to an untrusted network.** The monitor database password is the fixed development default `scripting`, and the container's PostgreSQL accepts password logins from any address. The compose files publish port 5433 on `127.0.0.1` only, but the `docker run` examples above (`-p 5433:5433`) and `polarionctl.sh` on Docker publish it on **all** host interfaces. Use `-p 127.0.0.1:5433:5433` or omit the mapping.
-- Port 80 is published on all host interfaces too. With the default `admin` password, anyone who can reach it can run scripts through `/polarion/scripting`.
+- **Do not expose these defaults to an untrusted network.** The monitor database password is the fixed development default `scripting`, and in the `dev` profile the container's PostgreSQL accepts password logins from any address (`prod` listens on localhost only). The compose files publish port 5433 on `127.0.0.1` only, but the `docker run` examples above (`-p 5433:5433`) and `polarionctl.sh` on Docker publish it on **all** host interfaces. Use `-p 127.0.0.1:5433:5433` or omit the mapping.
+- Port 80 is published on all host interfaces too. With the default `admin` password, anyone who can reach it can run scripts through `/polarion/scripting` (`dev` profile; `prod` turns the servlet off).
 
 ### Graceful shutdown
 
@@ -549,7 +603,7 @@ POLARION_IMAGE=polarion:2512 bash scripts/polarionctl.sh start
 
 ### Automated Tests (CI)
 
-Every PR runs [`.github/workflows/pr-checks.yml`](./.github/workflows/pr-checks.yml): hadolint/shellcheck/yamllint, `docker compose config` validation, and a dedicated **Timezone Auto-Detection** job that builds a small standalone test image (no licensed Polarion ZIP needed) and exercises `entrypoint.d/00-configure-timezone.sh` / `entrypoint.d/01-configure-postgres.sh` end-to-end — auto-detect, explicit override, malformed/hostile `TZ` input, PostgreSQL's `timezone`/`log_timezone` GUCs staying in sync (including on reverting to a previously-used zone), and `scripts/polarion-runtime-lib.sh`'s host-side detection fallback chain (symlink → `timedatectl` → `/etc/timezone`) — checking both glibc (`date`) and the JVM, since the two resolve timezone differently and have silently disagreed with each other before. A **Copilot & SALT Configuration** job sources the real `04-configure-properties.sh` and `06-configure-copilot.sh` against a throwaway SVN repository and license fixtures: SALT on/off, the Copilot switch, concurrent/named seats, rejected user IDs, and idempotent seeding of runtime properties that never overwrites existing keys — including the `scripting.httpClient.allowedHosts` seeding (default, `SCRIPTING_ALLOWED_HOSTS` override, explicit runtime property wins, rejected injection attempts, warning when a stored value overrides the variable). A **Polarion Scripting configuration** job runs the real `03-configure-script-monitor-db.sh` twice against a real PostgreSQL cluster (role/database creation, TCP password login, wrong password rejected, non-superuser) and asserts every scripting property is written exactly once on first and repeat starts. A **Version Branch Drift Check** job runs `scripts/check-version-branch-drift.sh` against a fixture repository.
+Every PR runs [`.github/workflows/pr-checks.yml`](./.github/workflows/pr-checks.yml): hadolint/shellcheck/yamllint, `docker compose config` validation, and a dedicated **Timezone Auto-Detection** job that builds a small standalone test image (no licensed Polarion ZIP needed) and exercises `entrypoint.d/00-configure-timezone.sh` / `entrypoint.d/01-configure-postgres.sh` end-to-end — auto-detect, explicit override, malformed/hostile `TZ` input, PostgreSQL's `timezone`/`log_timezone` GUCs staying in sync (including on reverting to a previously-used zone), and `scripts/polarion-runtime-lib.sh`'s host-side detection fallback chain (symlink → `timedatectl` → `/etc/timezone`) — checking both glibc (`date`) and the JVM, since the two resolve timezone differently and have silently disagreed with each other before. A **Copilot & SALT Configuration** job sources the real `04-configure-properties.sh` and `06-configure-copilot.sh` against a throwaway SVN repository and license fixtures: SALT on/off, the Copilot switch, concurrent/named seats, rejected user IDs, and idempotent seeding of runtime properties that never overwrites existing keys — including the `scripting.httpClient.allowedHosts` seeding (default, `SCRIPTING_ALLOWED_HOSTS` override, explicit runtime property wins, rejected injection attempts, warning when a stored value overrides the variable). A **Polarion Scripting configuration** job runs the real `03-configure-script-monitor-db.sh` twice against a real PostgreSQL cluster (role/database creation, TCP password login, wrong password rejected, non-superuser) and asserts every scripting property is written exactly once on first and repeat starts. A **Configuration profiles** job exercises the real `00-load-profile.sh`, `polarion_starter.sh`, `01`/`02-configure-postgres.sh`, `04-configure-properties.sh`, `06-configure-java.sh`, `08-reset-admin-password.sh` and `polarionctl.sh` (against a mocked docker CLI): dev defaults identical with and without `POLARION_PROFILE`, every prod hardening value, the typo'd profile stopping the starter before any later script while other failures stay non-fatal, PostgreSQL localhost-only with restart idempotency and working internal connections, and `--profile` forwarding/rejection. A **Version Branch Drift Check** job runs `scripts/check-version-branch-drift.sh` against a fixture repository.
 
 Every push to `main`/a version branch additionally runs [`.github/workflows/build-and-push.yml`](./.github/workflows/build-and-push.yml) against the real built image: JVM startup, PostgreSQL/Apache/JDWP reachability, the Polarion startup sequence, built-in Mailpit end-to-end, a Playwright UI smoke test, SMTP mail configuration, and the same timezone auto-detection/override checks re-run against the actual bundled JDK and the real PostgreSQL cluster — before anything is pushed to GHCR.
 
