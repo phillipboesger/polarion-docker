@@ -18,6 +18,21 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+### Added
+
+- Polarion Scripting is fully usable out of the box: the entrypoint idempotently creates the
+  PostgreSQL role and database `scripting` (`scripting` / `scripting`) for the Script Monitor
+  (Administration → Scripting; new `entrypoint.d/03-configure-script-monitor-db.sh`), and
+  `polarion.properties` enables the scripting engine, scheduled scripts and the ad hoc
+  `/polarion/scripting` servlet with developer execution limits (60 s per script, 120 s total,
+  720 h history retention). Outbound HTTP for scripts defaults to `http://localhost`,
+  extendable via `SCRIPTING_ALLOWED_HOSTS` — a repository Configuration Property
+  (`scripting.httpClient.allowedHosts`), seeded without ever overwriting an existing value,
+  with newline/`;` injection attempts rejected. Known limits: no step debugger, monitor
+  history is lost with the container, and the database password is the documented dev default
+  (keep port 5433 bound to loopback). Covered by a new `scripting-tests` CI job and extended
+  Copilot/seeding tests; README has a new "Polarion Scripting (out of the box)" section.
+
 ### Changed
 
 - Polarion 2612 is released: the README no longer calls `v2612` early access. The released Linux ZIP is byte-identical to the EA build already used (3.26.12), so no image rebuild is needed.

@@ -19,6 +19,20 @@ OTHER_PARAMS=(
     # Polarion 2612+: official MCP server (/polarion/mcp/, needs the REST API with token auth
     # above). Older versions ignore it. Polarion Applications are enabled in 06-configure-copilot.sh.
     "com.siemens.polarion.mcp.enabled=true"
+    # Polarion Scripting usable out of the box: engine, scheduled scripts, the ad hoc
+    # /polarion/scripting servlet (admins), the Script Monitor database (role/database
+    # 'scripting', created by 03-configure-script-monitor-db.sh) and generous developer
+    # execution limits. Older Polarion versions without these features ignore them.
+    # NOTE: scripting.httpClient.allowedHosts deliberately NOT here — it is a repository
+    # Configuration Property, seeded by 06-configure-copilot.sh. And
+    # com.polarion.scripting.allowedSecurityServiceMethods stays unset (blocked).
+    "com.siemens.polarion.scripting.enabled=true"
+    "com.siemens.polarion.scripting.scheduledScripts.enabled=true"
+    "com.siemens.polarion.scripting.monitoringDb.connectionUri=postgresql://scripting:scripting@localhost:5433/scripting"
+    "com.siemens.polarion.scripting.monitoringDb.preserveHours=720"
+    "com.siemens.polarion.scripting.maxScriptExecutionTime=60"
+    "com.siemens.polarion.scripting.maxTotalScriptsExecutionTime=120"
+    "com.polarion.scripting.servlet.enabled=true"
 )
 
 # Configure allowed hosts for Tomcat service

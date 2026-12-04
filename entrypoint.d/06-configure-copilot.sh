@@ -9,6 +9,11 @@
 #                             repository's /.polarion/context.properties ONLY if it is not defined
 #                             there yet, so values later changed in the UI are never overwritten.
 #                             Typical use: copilot.model.<name>.* and copilot.default.model.
+# SCRIPTING_ALLOWED_HOSTS     Outbound HTTP hosts Polarion scripts may call: seeded as the
+#                             scripting.httpClient.allowedHosts runtime property (repository
+#                             context.properties, like POLARION_RUNTIME_PROPERTIES).
+#                             Unset = http://localhost. A value containing a newline or ";"
+#                             is rejected (it would inject other runtime properties).
 #
 # Sourced before 07-normalize-license-permissions.sh (fixes ownership of the users file) and
 # 99-start-polarion.sh (normalizes repository permissions after the commit below).
@@ -129,6 +134,19 @@ if [[ "${POLARION_APPS_ENABLED:-true}" != "false" ]] && declare -F polarion_imag
     && image_version_for_apps="$(polarion_image_version)" && [[ "$((10#$image_version_for_apps))" -ge 2612 ]]; then
     POLARION_RUNTIME_PROPERTIES="${POLARION_RUNTIME_PROPERTIES:-}"$'\n'"polarionapp.enabled=true"
 fi
+
+# Outbound HTTP for Polarion scripts: scripting.httpClient.allowedHosts is a *Configuration
+# Property* (repository context.properties), NOT a polarion.properties entry. Seeded like
+# polarionapp.enabled above (default appended after the user's value, so an explicit
+# POLARION_RUNTIME_PROPERTIES value wins; an existing repository key is never overwritten).
+# Not version gated. A newline or ";" in SCRIPTING_ALLOWED_HOSTS would inject additional
+# runtime properties, so such a value is rejected in favour of the default.
+SCRIPTING_ALLOWED_HOSTS="${SCRIPTING_ALLOWED_HOSTS:-http://localhost}"
+if [[ "$SCRIPTING_ALLOWED_HOSTS" == *$'\n'* || "$SCRIPTING_ALLOWED_HOSTS" == *';'* ]]; then
+    echo "WARNING: SCRIPTING_ALLOWED_HOSTS must not contain a newline or ';'; using the default http://localhost." >&2
+    SCRIPTING_ALLOWED_HOSTS="http://localhost"
+fi
+POLARION_RUNTIME_PROPERTIES="${POLARION_RUNTIME_PROPERTIES:-}"$'\n'"scripting.httpClient.allowedHosts=${SCRIPTING_ALLOWED_HOSTS}"
 
 copilot_status=0
 if [[ -n "${POLARION_COPILOT_USERS:-}" ]]; then

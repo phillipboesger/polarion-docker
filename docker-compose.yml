@@ -33,6 +33,9 @@ services:
       # The built-in Mailpit catcher runs by default and captures Polarion's outgoing
       # notification mail (open http://localhost:8025). To route mail to a real server
       # instead, set SMTP_HOST/SMTP_PORT here; to disable the catcher, set MAILPIT_EMBEDDED=false.
+      # Outbound HTTP hosts Polarion scripts may call (scripting.httpClient.allowedHosts).
+      # Bare pass-through, like TZ: set on the host shell to widen the http://localhost default.
+      - SCRIPTING_ALLOWED_HOSTS
     volumes:
       # Matches the container clock to the host's real timezone with no configuration needed.
       # Mounted to /etc/host-localtime, not /etc/localtime directly: entrypoint.d/00-configure

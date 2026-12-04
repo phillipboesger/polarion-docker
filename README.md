@@ -49,6 +49,7 @@ Polarion's installer is proprietary and manual to set up — PostgreSQL, Apache 
   - [Development \& Debugging](#development--debugging)
     - [Remote Debugging (JDWP)](#remote-debugging-jdwp)
     - [Mail Notifications (built-in Mailpit)](#mail-notifications-built-in-mailpit)
+    - [Polarion Scripting (out of the box)](#polarion-scripting-out-of-the-box)
     - [Graceful shutdown](#graceful-shutdown)
     - [Container Shell Aliases](#container-shell-aliases)
     - [Plugin Development](#plugin-development)
@@ -69,6 +70,7 @@ The Docker image and its entrypoint scripts (`polarion_starter.sh` & `entrypoint
 - **PostgreSQL Auto-Config**: Sets up `listen_addresses` and `pg_hba.conf` to allow external connections (essential for container networking).
 - **URL Correction**: Automatically fixes `localhost` references in configuration files to `127.0.0.1` for proper container behavior.
 - **Polarion Copilot \& SALT (opt-in)**: Environment variables switch on SALT licensing against a Siemens License Server, enable Polarion Copilot, assign Copilot seats, and seed the Copilot model configuration (see [Polarion Copilot & SALT Licensing](#polarion-copilot--salt-licensing)).
+- **Polarion Scripting (out of the box)**: The scripting engine, scheduled scripts, the ad hoc `/polarion/scripting` servlet and the Script Monitor (with its own PostgreSQL role/database) are pre-configured on every start (see [Polarion Scripting (out of the box)](#polarion-scripting-out-of-the-box)).
 - **Remote Debugging (JDWP)**: One-click remote debugging support on port 5005.
 - **Memory Management**: Easy configuration of JVM memory via `JAVA_OPTS`.
 - **Automatic Timezone Detection**: The container clock matches the host's real timezone with no configuration (`polarionctl.sh` detects and passes it; the `docker run`/Compose examples pass it via `TZ` with a bind-mounted `/etc/localtime` as fallback); set `TZ=Region/City` to force a different zone instead.
@@ -357,6 +359,14 @@ To add your own configuration:
 | `com.siemens.polarion.license.salt.server`                 | from `SALT_LICENSE_SERVER`          | Only written when `SALT_LICENSE_SERVER` is set |
 | `com.siemens.polarion.copilot.enabled`                     | from `POLARION_COPILOT_ENABLED` (`true`/`false`) | Enables Polarion Copilot (needs a Copilot license and a configured LLM); left untouched when unset |
 | `com.siemens.polarion.analytics.enabled`                   | `false`                             | Disables Polarion analytics |
+| `com.siemens.polarion.mcp.enabled`                         | `true`                              | Official MCP server (`/polarion/mcp/`); older Polarion versions ignore it |
+| `com.siemens.polarion.scripting.enabled`                   | `true`                              | Enables the Polarion Scripting engine (see [Polarion Scripting (out of the box)](#polarion-scripting-out-of-the-box)) |
+| `com.siemens.polarion.scripting.scheduledScripts.enabled`  | `true`                              | Enables scheduled scripts |
+| `com.siemens.polarion.scripting.monitoringDb.connectionUri` | `postgresql://scripting:scripting@localhost:5433/scripting` | Script Monitor database (role/database `scripting`, created by `entrypoint.d/03-configure-script-monitor-db.sh`) |
+| `com.siemens.polarion.scripting.monitoringDb.preserveHours` | `720`                               | Keeps Script Monitor history for 30 days |
+| `com.siemens.polarion.scripting.maxScriptExecutionTime`    | `60`                                | Max seconds a single script may run |
+| `com.siemens.polarion.scripting.maxTotalScriptsExecutionTime` | `120`                            | Max seconds all scripts together may run per cycle |
+| `com.polarion.scripting.servlet.enabled`                   | `true`                              | Ad hoc script execution servlet at `/polarion/scripting` (administrators) |
 | `com.polarion.platform.internalPG`                         | `polarion:polarion@localhost:5433`  | Bundled PostgreSQL connection                                                                            |
 | `com.siemens.polarion.platform.locationIndex.enabled`      | `true`                              | Enables the location index |
 | `TomcatService.request.safeListedHosts`                    | from `ALLOWED_HOSTS`                | See [Environment Variables](#environment-variables)                                                      |
@@ -378,6 +388,7 @@ These defaults target local development: the wildcard CORS origins and visible s
 | `POLARION_COPILOT_USERS` | Comma-separated user IDs that get a Polarion Copilot add-on seat in the license `users` file (existing Copilot seats are replaced). | _(unset → untouched)_ |
 | `POLARION_COPILOT_LICENSE` | Seat type used for `POLARION_COPILOT_USERS`: `concurrent` or `named`. | `concurrent` |
 | `POLARION_RUNTIME_PROPERTIES` | Global **Configuration Properties** (runtime properties, e.g. `copilot.model.*`), separated by newlines or `;`. Each key is committed to the repository's `/.polarion/context.properties` **only if it is not defined there yet**, so later changes in the UI win. Values must not contain `;`. Never put secrets here. | _(unset → untouched)_ |
+| `SCRIPTING_ALLOWED_HOSTS` | Outbound HTTP hosts Polarion scripts may call, seeded as the `scripting.httpClient.allowedHosts` **Configuration Property** in `/.polarion/context.properties` (an existing value there wins, same as `POLARION_RUNTIME_PROPERTIES`). A value containing a newline or `;` is rejected with a warning. | `http://localhost` |
 | `BASE_URL_REWRITE` | `false` turns off the Apache filter that rewrites Polarion's fixed `base.url` (`http://localhost/`) in JSON/HTML answers to the host:port the client used. **On by default**: any published host port works without extra parameters (REST `links`, Apps, core plugins). `base.url` itself stays `http://localhost`. | `true` |
 | `BASE_URL` | Production behind a domain or reverse proxy: public URL as `scheme://host[:port]`, e.g. `https://polarion.example.com`. Written into `base.url` on every start (emails, jobs, exports and REST links then carry it) and replaces the Host-based filter. Invalid values are ignored with a warning. Unset = `http://localhost` plus the per-request filter. | unset |
 | `TZ`               | Container clock timezone (IANA name, e.g. `Europe/Berlin`). **Auto-detected by default** — `polarionctl.sh` detects and passes it; the `docker run`/Compose examples pass it as `TZ` and also bind-mount `/etc/localtime` as a fallback. The mount alone is not enough on Docker Desktop (macOS/Windows), which serves it from its Linux VM (UTC); the container then logs a NOTE. A `docker run` without `TZ` or the mount stays on UTC and logs a warning. Set `TZ`/`POLARION_TZ` to force a different zone. Version-branch images built before 2026-10-13 don't auto-detect at all (re-pull). | _(auto-detected)_             |
@@ -469,6 +480,25 @@ docker run -d --name polarion -p 80:80 -p 8025:8025 polarion:local
 
 **Want real mail instead?** Point Polarion at a real SMTP server with `SMTP_HOST` / `SMTP_PORT` (e.g. `host.docker.internal`) — the built-in catcher then steps aside automatically. To turn the catcher off entirely, set `MAILPIT_EMBEDDED=false`.
 
+### Polarion Scripting (out of the box)
+
+Polarion's Scripting engine is enabled by default — no extra configuration needed. `entrypoint.d/04-configure-properties.sh` writes the feature switches (engine, scheduled scripts, ad hoc servlet, monitor database, execution limits) into `polarion.properties` on every start, and `entrypoint.d/03-configure-script-monitor-db.sh` idempotently creates the PostgreSQL role and database `scripting` (`scripting` / `scripting`) the Script Monitor stores its history in.
+
+What works immediately:
+
+- **Script Monitor**: *Administration → Scripting* is usable right away. A script only shows up there once **Monitored** and **Logs Stored** are ticked for it in its script configuration.
+- **Script logs**: everything a monitored script writes with `console.log` ends up in `/opt/polarion/data/logs/main/log4j-scripts-*.log`.
+- **Scheduled scripts**: enabled (`com.siemens.polarion.scripting.scheduledScripts.enabled=true`).
+- **Ad hoc execution**: the servlet at `/polarion/scripting` is enabled; it requires administrator credentials.
+- **Outbound HTTP**: scripts may call `http://localhost` by default; widen it with `SCRIPTING_ALLOWED_HOSTS` (see [Environment Variables](#environment-variables)).
+
+Limits and caveats (developer defaults):
+
+- A single script may run **60 s**, all scripts together **120 s** per cycle; monitor history is kept **720 h** (30 days).
+- There is **no step debugger** — develop scripts with `console.log` and the `log4j-scripts-*.log` files.
+- The Script Monitor **history is lost with the container**: it lives in the container's own PostgreSQL, which is not a persisted volume. Scripts themselves are repository content and survive; the history rebuilds as monitored scripts run again.
+- The monitor database password is the development default `scripting` and is readable by anyone who can reach a published port 5433. The compose files and `polarionctl.sh` keep port 5433 bound to loopback — keep it that way, or mount your own `pg_hba.conf`/credentials for shared setups.
+
 ### Graceful shutdown
 
 On `SIGTERM`/`SIGINT`, `polarion_starter.sh` stops Polarion, Apache and PostgreSQL in that order via `pg_ctl -m fast stop`, instead of being SIGKILLed once Docker's grace period runs out. That ordered shutdown needs more than Docker's 10s default, so whatever stops the container needs to grant it:
@@ -518,7 +548,7 @@ POLARION_IMAGE=polarion:2512 bash scripts/polarionctl.sh start
 
 ### Automated Tests (CI)
 
-Every PR runs [`.github/workflows/pr-checks.yml`](./.github/workflows/pr-checks.yml): hadolint/shellcheck/yamllint, `docker compose config` validation, and a dedicated **Timezone Auto-Detection** job that builds a small standalone test image (no licensed Polarion ZIP needed) and exercises `entrypoint.d/00-configure-timezone.sh` / `entrypoint.d/01-configure-postgres.sh` end-to-end — auto-detect, explicit override, malformed/hostile `TZ` input, PostgreSQL's `timezone`/`log_timezone` GUCs staying in sync (including on reverting to a previously-used zone), and `scripts/polarion-runtime-lib.sh`'s host-side detection fallback chain (symlink → `timedatectl` → `/etc/timezone`) — checking both glibc (`date`) and the JVM, since the two resolve timezone differently and have silently disagreed with each other before. A **Copilot & SALT Configuration** job sources the real `04-configure-properties.sh` and `06-configure-copilot.sh` against a throwaway SVN repository and license fixtures: SALT on/off, the Copilot switch, concurrent/named seats, rejected user IDs, and idempotent seeding of runtime properties that never overwrites existing keys. A **Version Branch Drift Check** job runs `scripts/check-version-branch-drift.sh` against a fixture repository.
+Every PR runs [`.github/workflows/pr-checks.yml`](./.github/workflows/pr-checks.yml): hadolint/shellcheck/yamllint, `docker compose config` validation, and a dedicated **Timezone Auto-Detection** job that builds a small standalone test image (no licensed Polarion ZIP needed) and exercises `entrypoint.d/00-configure-timezone.sh` / `entrypoint.d/01-configure-postgres.sh` end-to-end — auto-detect, explicit override, malformed/hostile `TZ` input, PostgreSQL's `timezone`/`log_timezone` GUCs staying in sync (including on reverting to a previously-used zone), and `scripts/polarion-runtime-lib.sh`'s host-side detection fallback chain (symlink → `timedatectl` → `/etc/timezone`) — checking both glibc (`date`) and the JVM, since the two resolve timezone differently and have silently disagreed with each other before. A **Copilot & SALT Configuration** job sources the real `04-configure-properties.sh` and `06-configure-copilot.sh` against a throwaway SVN repository and license fixtures: SALT on/off, the Copilot switch, concurrent/named seats, rejected user IDs, and idempotent seeding of runtime properties that never overwrites existing keys — including the `scripting.httpClient.allowedHosts` seeding (default, `SCRIPTING_ALLOWED_HOSTS` override, explicit runtime property wins, rejected injection attempts). A **Polarion Scripting configuration** job runs the real `03-configure-script-monitor-db.sh` twice against a real PostgreSQL cluster (role/database creation, TCP password login, non-superuser) and asserts every scripting property is written exactly once on first and repeat starts. A **Version Branch Drift Check** job runs `scripts/check-version-branch-drift.sh` against a fixture repository.
 
 Every push to `main`/a version branch additionally runs [`.github/workflows/build-and-push.yml`](./.github/workflows/build-and-push.yml) against the real built image: JVM startup, PostgreSQL/Apache/JDWP reachability, the Polarion startup sequence, built-in Mailpit end-to-end, a Playwright UI smoke test, SMTP mail configuration, and the same timezone auto-detection/override checks re-run against the actual bundled JDK and the real PostgreSQL cluster — before anything is pushed to GHCR.
 
