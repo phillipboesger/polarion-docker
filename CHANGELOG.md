@@ -28,9 +28,11 @@ commit, then `git tag <date> && git push origin <date>` and
   720 h history retention). Outbound HTTP for scripts defaults to `http://localhost`,
   extendable via `SCRIPTING_ALLOWED_HOSTS` — a repository Configuration Property
   (`scripting.httpClient.allowedHosts`), seeded without ever overwriting an existing value,
-  with newline/`;` injection attempts rejected. Known limits: no step debugger, monitor
-  history is lost with the container, and the database password is the documented dev default
-  (keep port 5433 bound to loopback). Covered by a new `scripting-tests` CI job and extended
+  with line break/`;` injection attempts rejected; because it is seeded only once, a later
+  differing value just logs a warning. Known limits: no step debugger, monitor
+  history is lost with the container, and the database password is the documented dev default:
+  compose publishes port 5433 on loopback, but `docker run -p 5433:5433` and `polarionctl.sh`
+  on Docker expose it on all host interfaces. Covered by a new `scripting-tests` CI job and extended
   Copilot/seeding tests; README has a new "Polarion Scripting (out of the box)" section.
 
 ### Changed
