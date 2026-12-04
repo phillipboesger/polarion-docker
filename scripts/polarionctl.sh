@@ -19,6 +19,8 @@ Actions:
                  (POLARION_ZIP=<file> picks the archive; tag derived per version)
   list-images    List locally available Polarion images for the active runtime
   start          Start Polarion for the selected runtime (POLARION_IMAGE picks one)
+                 [--profile dev|prod] selects the configuration profile (flag beats the
+                 POLARION_PROFILE environment variable)
   stop           Stop and remove Polarion for the selected runtime
   logs           Stream Polarion application logs
   errors         Stream Polarion application errors only
@@ -108,6 +110,34 @@ case "${action}" in
 		polarion_list_images
 		;;
 	start)
+		# Optional profile selection: --profile <dev|prod> on the command line beats the
+		# POLARION_PROFILE environment variable. Validated here, before any docker/container
+		# call, so a typo stops without ever starting or recreating a container.
+		if [ "$#" -gt 0 ]; then shift; fi
+		start_profile="${POLARION_PROFILE:-}"
+		while [ "$#" -gt 0 ]; do
+			case "$1" in
+				--profile)
+					[ "$#" -ge 2 ] || polarion_usage_error "--profile requires a value (dev or prod)."
+					start_profile="$2"
+					shift 2
+					;;
+				--profile=*)
+					start_profile="${1#--profile=}"
+					shift
+					;;
+				*)
+					polarion_usage_error "Unknown option '$1' for start. Supported: --profile <dev|prod>."
+					;;
+			esac
+		done
+		case "${start_profile}" in
+			""|dev|prod) ;;
+			*)
+				polarion_usage_error "Invalid configuration profile '${start_profile}'. Valid values: dev, prod (unset or empty = dev)."
+				;;
+		esac
+
 		echo "Starting Polarion from image ${POLARION_IMAGE} (runtime: ${POLARION_RUNTIME})"
 		echo "Volumes: ${POLARION_DATA_VOLUME} (SVN), ${POLARION_EXTENSIONS_VOLUME} (extensions)"
 		polarion_ensure_volume "${POLARION_DATA_VOLUME}"
@@ -121,6 +151,10 @@ case "${action}" in
 		if [ -n "${SMTP_HOST:-}" ]; then extra_env_args+=(-e "SMTP_HOST=${SMTP_HOST}"); fi
 		if [ -n "${SMTP_PORT:-}" ]; then extra_env_args+=(-e "SMTP_PORT=${SMTP_PORT}"); fi
 		if [ -n "${MAILPIT_EMBEDDED:-}" ]; then extra_env_args+=(-e "MAILPIT_EMBEDDED=${MAILPIT_EMBEDDED}"); fi
+		# Optional scripting override: outbound HTTP hosts Polarion scripts may call
+		# (scripting.httpClient.allowedHosts runtime property). Only forwarded when set,
+		# so default starts are unchanged (the image then seeds http://localhost).
+		if [ -n "${SCRIPTING_ALLOWED_HOSTS:-}" ]; then extra_env_args+=(-e "SCRIPTING_ALLOWED_HOSTS=${SCRIPTING_ALLOWED_HOSTS}"); fi
 		# POLARION_TZ is auto-detected from this host by polarion-runtime-lib.sh; set it (or
 		# plain TZ) before calling this script to force a different zone instead.
 		if [ -n "${POLARION_TZ}" ]; then
@@ -128,6 +162,14 @@ case "${action}" in
 		else
 			echo "NOTE: could not detect this host's timezone; the container will default to Etc/UTC. Set POLARION_TZ=Region/City to fix this." >&2
 		fi
+		# JDWP debugging: forwarded only when explicitly set (POLARION_JDWP_ENABLED), so an
+		# unset value lets the image's profile decide the default (dev: on, prod: off).
+		if [ -n "${POLARION_JDWP_ENABLED:-}" ]; then extra_env_args+=(-e "JDWP_ENABLED=${POLARION_JDWP_ENABLED}"); fi
+		# Configuration profile: forwarded only when set (unset = the image defaults to dev).
+		# --profile already beats the env var because it overwrote start_profile above.
+		if [ -n "${start_profile}" ]; then extra_env_args+=(-e "POLARION_PROFILE=${start_profile}"); fi
+		# 2612+ admin password reset: forwarded only when set (unset = profile default).
+		if [ -n "${POLARION_RESET_ADMIN_PASSWORD:-}" ]; then extra_env_args+=(-e "POLARION_RESET_ADMIN_PASSWORD=${POLARION_RESET_ADMIN_PASSWORD}"); fi
 
 		if polarion_is_apple_container_runtime; then
 			polarion_ensure_container_system
@@ -142,7 +184,6 @@ case "${action}" in
 				-p "${POLARION_BIND_HOST}:${POLARION_JDWP_PORT}:5005"
 				-p "${POLARION_BIND_HOST}:${POLARION_MAILPIT_PORT}:8025"
 				-e "JAVA_OPTS=${POLARION_JAVA_OPTS}"
-				-e "JDWP_ENABLED=${POLARION_JDWP_ENABLED}"
 				-v "${POLARION_DATA_VOLUME}:/opt/polarion/data/svn"
 				-v "${POLARION_EXTENSIONS_VOLUME}:/opt/polarion/polarion/extensions"
 			)
@@ -168,7 +209,6 @@ case "${action}" in
 				-p "${POLARION_JDWP_PORT}:5005"
 				-p "${POLARION_MAILPIT_PORT}:8025"
 				-e "JAVA_OPTS=${POLARION_JAVA_OPTS}"
-				-e "JDWP_ENABLED=${POLARION_JDWP_ENABLED}"
 				-v "${POLARION_DATA_VOLUME}:/opt/polarion/data/svn"
 				-v "${POLARION_EXTENSIONS_VOLUME}:/opt/polarion/polarion/extensions"
 			)
