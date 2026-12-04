@@ -18,6 +18,8 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+## [2026-12-04]
+
 ### Added
 
 - Configuration profiles `dev` (default) and `prod`, selected with `POLARION_PROFILE`
