@@ -7,6 +7,14 @@
 # The admin row is created by Polarion's first start (after all entrypoint.d scripts ran), so a
 # background watcher waits for it. Skipped on versions without secrets-cli (2606 and older keep
 # "admin" themselves).
+#
+# Profile control (entrypoint.d/00-load-profile.sh): the reset runs in the dev profile
+# (default) and is skipped in prod, where the generated admin secret is kept. An explicitly
+# passed POLARION_RESET_ADMIN_PASSWORD=true|false wins over either profile.
+if [[ "${POLARION_RESET_ADMIN_PASSWORD:-true}" != "true" ]]; then
+    echo "Admin password reset skipped (POLARION_RESET_ADMIN_PASSWORD is not 'true'; prod profile keeps the generated admin secret)."
+    return 0
+fi
 SECRETS_CLI_DIR="${SECRETS_CLI_DIR:-/opt/polarion/polarion/secrets-cli}"
 POLARION_PG="${POLARION_PG:-polarion:polarion@localhost:5433}"
 
