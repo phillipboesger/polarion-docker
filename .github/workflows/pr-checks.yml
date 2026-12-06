@@ -1588,6 +1588,7 @@ jobs:
               '-XX:+A[x]' '-XX:+A{x,y}' '-XX:+A~x' '-XX:+Use*' '-agentlib:jdwp=transport=dt_socket,server=y'
               '-javaagent:/x.jar' '-Xmn1g' '-server' '-D' '-Dsecret=hunter2"x' 'hunter2'
               '-XX:Flags=/tmp/f' '-XX:VMOptionsFile=/tmp/f' '-XX:OnError=/tmp/x' '-XX:OnOutOfMemoryError=/tmp/x'
+              '-XX:OnError:=/tmp/x' '-XX:OnOutOfMemoryError+=/tmp/x' '-XX:VMOptionsFile:=/tmp/f'
           )
           touch -- "$WORK/-XX:+UseSerialGC"
           for bad in "${BAD[@]}"; do

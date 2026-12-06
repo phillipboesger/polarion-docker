@@ -20,7 +20,8 @@ append_jvm_flags() {
     local LC_ALL=C IFS=$' \t\r\n'
     local -a words=() flags=()
     local allowed='^(-XX:|-Xss|-Xlog:|-D)[A-Za-z0-9_.:+=,/@%-]+$'
-    local refused='^-XX:(Flags|VMOptionsFile|OnError|OnOutOfMemoryError)='
+    # any operator after the name: HotSpot also takes ':=', '+=' and '-='
+    local refused='^-XX:(Flags|VMOptionsFile|OnError|OnOutOfMemoryError)[^A-Za-z0-9_]'
     local tok n=0
     read -r -d '' -a words <<< "$JAVA_OPTS" || true # splits without glob expansion
     for tok in "${words[@]}"; do
