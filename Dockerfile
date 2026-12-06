@@ -214,7 +214,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10m --retries=5 \
 # Set exposed ports
 EXPOSE 80/tcp
 # Built-in Mailpit catcher (runs by default; disable with MAILPIT_EMBEDDED=false):
-# SMTP on 25, web UI on 8025. Publish -p 8025:8025 to read captured mail from the host.
+# SMTP on 25, web UI on 8025. Publish -p 127.0.0.1:8025:8025 to read captured mail from the host.
 EXPOSE 25/tcp
 EXPOSE 8025/tcp
 

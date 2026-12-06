@@ -88,7 +88,7 @@ For access from another machine on the same network, use:
 http://<your-mac-ip>:8080/polarion/
 ```
 
-This repository's `.vscode/tasks.json` publishes on `0.0.0.0` and defaults to `POLARION_HTTP_PORT=8080`, so the expected URLs are `http://127.0.0.1:8080/polarion/` locally and `http://<your-mac-ip>:8080/polarion/` from outside.
+This repository's `.vscode/tasks.json` publishes on `0.0.0.0` and defaults to `POLARION_HTTP_PORT=8080`, so the expected URLs are `http://127.0.0.1:8080/polarion/` locally and `http://<your-mac-ip>:8080/polarion/` from outside. This applies to HTTP only: the database, JDWP and Mailpit ports stay on `127.0.0.1` unless `POLARION_DEBUG_BIND_HOST` is set.
 
 ## VS Code Tasks
 

@@ -1545,6 +1545,8 @@ jobs:
           }
           expect() { # expect <label> <spec>
               publishes "$2" || { cat "$mock/log"; echo "FAIL: $1: expected -p $2"; exit 1; }
+              [ "$(grep -oE -- "-p [^ ]*:${2##*:}( |\$)" "$mock/log" | wc -l)" -eq 1 ] \
+                  || { cat "$mock/log"; echo "FAIL: $1: container port ${2##*:} published more than once"; exit 1; }
               echo "OK: $1 -> -p $2"
           }
           forbid() { # forbid <label> <spec>
