@@ -20,7 +20,7 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ### Added
 
-- `JAVA_OPTS` passes further JVM flags to Polarion: `-XX:`, `-Xss`, `-Xlog:` and `-D` entries are appended in one marked line at the end of `config.sh`, rebuilt on every start. They win over shipped flags (the JVM uses the last occurrence), a flag removed from `JAVA_OPTS` is gone on the next start, and manual `config.sh` edits are not touched. Other entries (quotes, `$`, `;`, `|`, `*`, `-agentlib`, `-javaagent`, `-XX:Flags`, `-XX:VMOptionsFile`, `-XX:OnError`, `-XX:OnOutOfMemoryError`, ...) are skipped with a warning. The raw `JAVA_OPTS` value is no longer logged and `-D` values are hidden. Covered by the new `jvm-flag-tests` CI job.
+- `JAVA_OPTS` passes further JVM flags to Polarion: `-XX:`, `-Xss`, `-Xlog:` and `-D` entries are appended in one marked line at the end of `config.sh`, rebuilt on every start. They win over shipped flags (the JVM uses the last occurrence), a flag removed from `JAVA_OPTS` is gone on the next start, and manual `config.sh` edits are not touched. Other entries (quotes, `$`, `;`, `|`, `*`, `-agentlib`, `-javaagent`, `-XX:Flags`, `-XX:VMOptionsFile`, `-XX:OnError`, `-XX:OnOutOfMemoryError`, ...) are skipped with a warning. The raw `JAVA_OPTS` value is no longer logged and `-D` values are hidden (Polarion's own start script still prints the process list, so keep secrets out of `JAVA_OPTS`). Covered by the new `jvm-flag-tests` CI job.
 
 ## [2026-12-04]
 
