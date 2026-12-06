@@ -18,6 +18,24 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+### Security
+
+- `scripts/polarionctl.sh start` on Docker no longer publishes the PostgreSQL (5433), JDWP
+  debugger (5005) and Mailpit web UI (8025) ports on all host interfaces. They are bound to
+  `127.0.0.1` by default, so the unauthenticated debugger and the documented dev database
+  credentials are no longer reachable from the LAN. The new `POLARION_DEBUG_BIND_HOST` variable
+  (default `127.0.0.1`) sets the address for those three ports on Docker and Apple `container`;
+  set `0.0.0.0` to opt back in to network exposure. The HTTP port is unchanged (still all
+  interfaces on Docker; `POLARION_BIND_HOST` on Apple `container`). The README, Apple
+  `container` guide and examples in `docs/index.html` publish these ports on `127.0.0.1` too.
+  Covered by a new `debug-port-bind-tests` CI job.
+  - Existing containers keep their old bindings across restarts: recreate them
+    (`polarionctl.sh start`) to apply the new default.
+  - Apple `container`: `POLARION_BIND_HOST=0.0.0.0` (set by the repository's VS Code tasks) used
+    to expose these three ports too; it now needs `POLARION_DEBUG_BIND_HOST`.
+  - Docker Engine on Linux before 28.0.0 may still let hosts on the same network segment reach
+    loopback-published ports; update the engine on shared networks.
+
 ### Added
 
 - `JAVA_OPTS` passes further JVM flags to Polarion: `-XX:`, `-Xss`, `-Xlog:` and `-D` entries are appended in one marked line at the end of `config.sh`, rebuilt on every start. They win over shipped flags (the JVM uses the last occurrence), a flag removed from `JAVA_OPTS` is gone on the next start, and manual `config.sh` edits are not touched. Other entries (quotes, `$`, `;`, `|`, `*`, `-agentlib`, `-javaagent`, `-XX:Flags`, `-XX:VMOptionsFile`, `-XX:OnError`, `-XX:OnOutOfMemoryError`, ...) are skipped with a warning. The raw `JAVA_OPTS` value is no longer logged and `-D` values are hidden (Polarion's own start script still prints the process list, so keep secrets out of `JAVA_OPTS`). Covered by the new `jvm-flag-tests` CI job.
