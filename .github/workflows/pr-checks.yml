@@ -1557,7 +1557,7 @@ jobs:
           sed -e 's/-XX:+UseG1GC/-XX:-UseG1GC/' -e 's/-Dpolarion.test=old/-Dpolarion.test=new/' "$WORK/base.sh" > "$WORK/repl.sh"
 
           # Fresh container: shipped config.sh, no snapshot yet.
-          reset() { cp "$WORK/fixture.sh" "$CFG"; rm -f "$CFG.jvm-pristine"; }
+          reset() { cp "$WORK/fixture.sh" "$CFG"; rm -f "$CFG.jvm-pristine" "$CFG.jvm-applied"; }
 
           # Sources the script like polarion_starter.sh does; JAVA_OPTS is $1, JDWP_ENABLED comes from $JDWP.
           run() {
@@ -1647,6 +1647,36 @@ jobs:
           [ "$(grep -c 'agentlib:jdwp' "$CFG")" -eq 1 ] || fail "JDWP line missing or duplicated"
           grep -Fxq -- "  -XX:+HeapDumpOnOutOfMemoryError \\" "$CFG" || fail "extra flag missing with JDWP on"
           ok "JDWP line unaffected by extra flags"
+
+          # 8. No extra flags and no side files: nothing created; a manual edit survives a restart.
+          reset; run ""
+          { [ ! -e "$CFG.jvm-pristine" ] && [ ! -e "$CFG.jvm-applied" ]; } || fail "side files created without extra flags"
+          echo "export MANUAL_EDIT=1" >> "$CFG"
+          run ""
+          grep -qx 'export MANUAL_EDIT=1' "$CFG" || fail "manual edit lost on restart without extra flags"
+          { [ ! -e "$CFG.jvm-pristine" ] && [ ! -e "$CFG.jvm-applied" ]; } || fail "side files created on restart without extra flags"
+          ok "no side files without extra flags; manual edit survives restart"
+
+          # 9. Extra flags, then removed with config.sh unchanged: the shipped config comes back.
+          reset; run "-XX:+HeapDumpOnOutOfMemoryError"
+          [ -e "$CFG.jvm-applied" ] || fail "side files missing after extra-flag start"
+          run ""
+          check "$WORK/base.sh" "flag removed on next start while config.sh is unchanged"
+          { [ ! -e "$CFG.jvm-pristine" ] && [ ! -e "$CFG.jvm-applied" ]; } || fail "side files left after restore"
+
+          # 10. Manual edit after an extra-flag start: kept with a WARNING; the flags are still applied once.
+          FLAGS2="-XX:+HeapDumpOnOutOfMemoryError -XX:MaxGCPauseMillis=200"
+          reset; run "$FLAGS2"
+          echo "export MANUAL_EDIT=1" >> "$CFG"
+          run "$FLAGS2"
+          grep -q "WARNING: .*was edited" "$WORK/out.log" || fail "no WARNING after manual edit"
+          grep -qx 'export MANUAL_EDIT=1' "$CFG" || fail "manual edit overwritten"
+          [ "$(grep -c 'MaxGCPauseMillis' "$CFG")" -eq 1 ] || fail "duplicate flag after manual edit"
+          ok "manual edit kept with WARNING, flags not duplicated"
+
+          # 11. Xmx changed without extra flags, then removed: keeps the last value, as before.
+          reset; run "-Xmx4g"; run ""
+          check "$WORK/xmx4.sh" "Xmx survives removal from JAVA_OPTS, as before"
 
           echo "ALL PASSED"
           SCRIPT

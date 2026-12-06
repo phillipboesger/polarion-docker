@@ -7,15 +7,20 @@ if [ ! -f "$CONFIG_FILE" ]; then
     return 1
 fi
 
-# Snapshot of config.sh as shipped, taken once before this script edits anything. Every start
-# rebuilds config.sh from it, so JVM flags dropped from JAVA_OPTS disappear again and a replaced
-# flag never leaves a duplicate behind.
+# Extra JVM flags are applied on top of a pristine copy of config.sh ("jvm-pristine"). The hash of
+# config.sh as left by the last start is kept in "jvm-applied". If config.sh still matches that hash,
+# it is rebuilt from the pristine copy (removed flags disappear); if someone edited it by hand, it is
+# kept as is. Without extra flags and without these side files nothing is created or changed.
 JVM_PRISTINE_FILE="$CONFIG_FILE.jvm-pristine"
-if [ ! -f "$JVM_PRISTINE_FILE" ]; then
-    cp -p "$CONFIG_FILE" "$JVM_PRISTINE_FILE"
-else
-    cp "$JVM_PRISTINE_FILE" "$CONFIG_FILE"
+JVM_APPLIED_FILE="$CONFIG_FILE.jvm-applied"
+if [ -f "$JVM_PRISTINE_FILE" ] && [ -f "$JVM_APPLIED_FILE" ]; then
+    if [ "$(sha256sum "$CONFIG_FILE" | cut -d' ' -f1)" = "$(cat "$JVM_APPLIED_FILE")" ]; then
+        cp "$JVM_PRISTINE_FILE" "$CONFIG_FILE"
+    else
+        echo "WARNING: $CONFIG_FILE was edited since JVM flags were applied; keeping it as is (earlier JAVA_OPTS flags stay)." >&2
+    fi
 fi
+rm -f "$JVM_PRISTINE_FILE" "$JVM_APPLIED_FILE"
 
 # Passthrough of further JVM flags from JAVA_OPTS. Only -XX:, -Xss, -Xlog: and -D tokens made of
 # [A-Za-z0-9_.:+=,/@%-] pass, because config.sh is sourced by a shell.
@@ -70,6 +75,7 @@ apply_jvm_flags() {
         return 0
     fi
 
+    cp -p "$CONFIG_FILE" "$JVM_PRISTINE_FILE"
     mapfile -t cfg < "$CONFIG_FILE"
     for key in "${order[@]}"; do
         tok=${chosen[$key]}
@@ -158,4 +164,9 @@ else
     # Falls JDWP deaktiviert ist, stellen wir sicher, dass es auch aus der Datei verschwindet
     sed -i '/-agentlib:jdwp/d' "$CONFIG_FILE"
     echo "JDWP debugging disabled"
+fi
+
+# Record what this start left in config.sh, so the next start can tell whether it was edited by hand.
+if [ -f "$JVM_PRISTINE_FILE" ]; then
+    sha256sum "$CONFIG_FILE" | cut -d' ' -f1 > "$JVM_APPLIED_FILE"
 fi
