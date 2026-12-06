@@ -147,8 +147,8 @@ Since Polarion requires a license and the installation media is proprietary, you
       --memory 4g \
       --stop-timeout 120 \
       -p 80:80 \
-      -p 5433:5433 \
-      -p 5005:5005 \
+      -p 127.0.0.1:5433:5433 \
+      -p 127.0.0.1:5005:5005 \
       -e JAVA_OPTS="-Xmx3g -Xms3g" \
       -e JDWP_ENABLED=true \
       -e TZ="$(readlink /etc/localtime | sed 's#.*zoneinfo/##')" \
@@ -162,8 +162,8 @@ Since Polarion requires a license and the installation media is proprietary, you
       --memory 4g \
       --stop-timeout 120 \
       -p 80:80 \
-      -p 5433:5433 \
-      -p 5005:5005 \
+      -p 127.0.0.1:5433:5433 \
+      -p 127.0.0.1:5005:5005 \
       -e JAVA_OPTS="-Xmx3g -Xms3g" \
       -e JDWP_ENABLED=true \
       -e TZ="$(readlink /etc/localtime | sed 's#.*zoneinfo/##')" \
@@ -218,8 +218,8 @@ If you have access:
     --memory 4g \
     --stop-timeout 120 \
     -p 80:80 \
-    -p 5433:5433 \
-    -p 5005:5005 \
+    -p 127.0.0.1:5433:5433 \
+    -p 127.0.0.1:5005:5005 \
     -e JAVA_OPTS="-Xmx3g -Xms3g" \
     -e JDWP_ENABLED=true \
     -e TZ="$(readlink /etc/localtime | sed 's#.*zoneinfo/##')" \
@@ -522,12 +522,12 @@ A [Mailpit](https://github.com/axllent/mailpit) mail catcher is **built into the
 Just start the container and open the catcher UI:
 
 ```bash
-docker run -d --name polarion -p 80:80 -p 8025:8025 polarion:local
+docker run -d --name polarion -p 80:80 -p 127.0.0.1:8025:8025 polarion:local
 # open http://localhost:8025 to read captured mail
 ```
 
 - The catcher listens for SMTP on `127.0.0.1:25` inside the container; the entrypoint auto-sets `announcer.smtp.host=127.0.0.1` and enables notifications.
-- Publish `-p 8025:8025` to reach the web UI from the host. `docker compose up -d` and `scripts/polarionctl.sh start` publish it for you.
+- Publish `-p 127.0.0.1:8025:8025` to reach the web UI from the host (loopback only; use `0.0.0.0:8025:8025` only on a trusted network). `docker compose up -d` and `scripts/polarionctl.sh start` publish it on loopback for you.
 - Trigger a notification in Polarion (e.g. assign a Work Item to a user that has an e-mail address; notification rules must be configured in the project), then read it at **http://localhost:8025**.
 
 > Notifications are delivered on Polarion's notification cron, so a captured mail can take a short moment to appear.
@@ -551,7 +551,7 @@ Limits and caveats (developer defaults):
 - A single script may run **60 s**, all scripts together **120 s** per cycle; monitor history is kept **720 h** (30 days).
 - There is **no step debugger** — develop scripts with `console.log` and the `log4j-scripts-*.log` files.
 - The Script Monitor **history is lost with the container**: it lives in the container's own PostgreSQL, which is not a persisted volume. Scripts themselves are repository content and survive; the history rebuilds as monitored scripts run again.
-- **Do not expose these defaults to an untrusted network.** The monitor database password is the fixed development default `scripting`, and in the `dev` profile the container's PostgreSQL accepts password logins from any address (`prod` listens on localhost only). The compose files publish port 5433 on `127.0.0.1` only, but the `docker run` examples above (`-p 5433:5433`) and `polarionctl.sh` on Docker publish it on **all** host interfaces. Use `-p 127.0.0.1:5433:5433` or omit the mapping.
+- **Do not expose these defaults to an untrusted network.** The monitor database password is the fixed development default `scripting`, and in the `dev` profile the container's PostgreSQL accepts password logins from any address (`prod` listens on localhost only). The database (5433), JDWP debugger (5005) and Mailpit (8025) ports are published on `127.0.0.1` only, by the compose files, the `docker run` / `podman run` examples above and `scripts/polarionctl.sh` alike. `polarionctl.sh` reads `POLARION_DEBUG_BIND_HOST` (default `127.0.0.1`) for these three ports; set it to `0.0.0.0` or a LAN address only when another machine must reach them. **Warning:** that exposes an unauthenticated Java debugger (arbitrary code execution in the container) and the PostgreSQL dev credentials to every host on that network. Do it only on a trusted network with a firewall in front, and never on a public or shared network. To publish them yourself, use `-p 5433:5433` / `-p 5005:5005` / `-p 8025:8025` explicitly, understanding that the same exposure follows. The HTTP port (80) is still published on all host interfaces; `POLARION_BIND_HOST` controls only the Apple `container` HTTP binding.
 - Port 80 is published on all host interfaces too. With the default `admin` password, anyone who can reach it can run scripts through `/polarion/scripting` (`dev` profile; `prod` turns the servlet off).
 
 ### Graceful shutdown
@@ -617,7 +617,7 @@ Every push to `main`/a version branch additionally runs [`.github/workflows/buil
 ## Troubleshooting
 
 - **Common questions:** see the [FAQ](./docs/FAQ.md) (build and pull, start and access, data and shutdown, timezone).
-- **Port Conflicts:** Ensure ports 80, 5005, and 5433 are free. The built-in Mailpit web UI is published on host port **8025**; SMTP is handled inside the container, so port 25 is not published unless you explicitly add `-p 25:25`.
+- **Port Conflicts:** Ensure ports 80, 5005, and 5433 are free. The built-in Mailpit web UI is published on host port **8025** (loopback); SMTP is handled inside the container, so port 25 is not published unless you explicitly add `-p 25:25`.
 - **Host port other than 80:** nothing to configure. An Apache filter (`config/baseurl.lua`) rewrites `http://localhost/` in JSON/HTML answers to the host and port of the request, so `-p 8080:80` just works (REST paging links, Polarion Apps, core plugins). IPv6 literal hosts (`[::1]`) are not supported by Polarion itself. Set `BASE_URL_REWRITE=false` to switch it off.
 - **Memory:** This repo defaults Polarion to `4g` container RAM and a `3g` JVM heap so the process still has native headroom. Increase only if a specific workload requires it.
 - **Apple `container` builder:** `bash scripts/polarionctl.sh build-image` starts the builder on demand with an `8g` cap and stops it again after the image build finishes.
