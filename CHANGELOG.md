@@ -18,6 +18,8 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+## [2026-12-06]
+
 ### Security
 
 - `scripts/polarionctl.sh start` on Docker no longer publishes the PostgreSQL (5433), JDWP
