@@ -18,6 +18,10 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+### Added
+
+- `JAVA_OPTS` passes further JVM flags through to Polarion's `config.sh`: `-XX:`, `-Xss`, `-Xlog:` and `-D` tokens are written into the `PSVN_JServer_opt` block on every start. A flag with the same `-XX` name or `-D` property replaces the shipped one, and a flag removed from `JAVA_OPTS` disappears on the next start. Tokens outside the allowlist (quotes, `$`, backticks, backslash, `;`, `&`, `|`, spaces, `-agentlib`, `-javaagent`, ...) are skipped with a warning, and `-D` values are never printed. Covered by the new `jvm-flag-tests` CI job.
+
 ## [2026-12-04]
 
 ### Added
