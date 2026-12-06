@@ -5,7 +5,7 @@
 # setup — outgoing notification mail is captured instead of sent:
 #   - SMTP   on 0.0.0.0:25  (Polarion is pointed at 127.0.0.1:25 by 04-configure-properties.sh)
 #   - web UI on 0.0.0.0:8025
-# Publish -p 8025:8025 to read captured mail from the host (add -p 25:25 only if you
+# Publish -p 127.0.0.1:8025:8025 to read captured mail from the host (add -p 25:25 only if you
 # also want to send to the catcher from outside the container).
 #
 # Disable with MAILPIT_EMBEDDED=false. If you point Polarion at a real mail server via

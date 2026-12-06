@@ -18,6 +18,24 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+### Security
+
+- `scripts/polarionctl.sh start` on Docker no longer publishes the PostgreSQL (5433), JDWP
+  debugger (5005) and Mailpit web UI (8025) ports on all host interfaces. They are bound to
+  `127.0.0.1` by default, so the unauthenticated debugger and the documented dev database
+  credentials are no longer reachable from the LAN. The new `POLARION_DEBUG_BIND_HOST` variable
+  (default `127.0.0.1`) sets the address for those three ports on Docker and Apple `container`;
+  set `0.0.0.0` to opt back in to network exposure. The HTTP port is unchanged (still all
+  interfaces on Docker; `POLARION_BIND_HOST` on Apple `container`). The README, Apple
+  `container` guide and examples in `docs/index.html` publish these ports on `127.0.0.1` too.
+  Covered by a new `debug-port-bind-tests` CI job.
+  - Existing containers keep their old bindings across restarts: recreate them
+    (`polarionctl.sh start`) to apply the new default.
+  - Apple `container`: `POLARION_BIND_HOST=0.0.0.0` (set by the repository's VS Code tasks) used
+    to expose these three ports too; it now needs `POLARION_DEBUG_BIND_HOST`.
+  - Docker Engine on Linux before 28.0.0 may still let hosts on the same network segment reach
+    loopback-published ports; update the engine on shared networks.
+
 ## [2026-12-04]
 
 ### Added
