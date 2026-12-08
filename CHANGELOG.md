@@ -22,14 +22,14 @@ commit, then `git tag <date> && git push origin <date>` and
 
 - `POSTGRES_SHARED_BUFFERS` (e.g. `512MB`) sets the bundled PostgreSQL's `shared_buffers`
   explicitly, for containers whose memory limit is smaller than the Docker VM's RAM: Polarion
-  otherwise bakes in about 15% of the VM's RAM at first start (2398 MB on a 16 GB VM),
+  otherwise writes about 15% of the build machine's RAM at image build (2398 MB on a 16 GB VM),
   regardless of the container limit, which can crowd a small container into an OOM kill. The
   value is written as one marked line at the end of `postgres-data/postgresql.conf` on every
   start (the same rebuild-on-start pattern as the `JAVA_OPTS` line in `config.sh`), so
   PostgreSQL uses the last occurrence: unsetting or emptying the variable removes the line
   again on the next start, and `shared_buffers` lines without the marker (your own edits) are
-  never touched. The format is digits plus `kB`/`MB`/`GB`; anything else fails the start step
-  with a clear error and writes nothing (an override from an earlier valid start stays in
+  never touched. The format is digits plus `kB`/`MB`/`GB`; anything else is reported as a failed
+  start step and leaves `shared_buffers` as it is (an override from an earlier valid start stays in
   place). Wired into `docker-compose.yml` and `docker-compose.dev.yml` as bare pass-through,
   like `TZ`. Documented in the README's new "Small instances and large documents" section,
   with first measurements (one run each, MacBook/OrbStack, 5000-item LiveDoc open: 6144 MB

@@ -1871,9 +1871,15 @@ jobs:
           expect "$WORK/prev.conf" "an invalid value rewrote the configuration"
           ok "an invalid value after a valid start fails loudly and leaves the previous override"
 
+          # an invalid value must not skip the rest of the script (listen_addresses, pg_hba)
+          cp "$WORK/base.conf" "$PG_CONF"; run 'abc'
+          [ "$RUN_RC" = 1 ] || fail "invalid value on a fresh file did not fail the step"
+          grep -qxF "listen_addresses = '*'" "$PG_CONF" || fail "invalid value skipped the listen_addresses setup"
+          ok "an invalid value still configures the rest"
+
           # nothing leaked into the sourcing shell
           LEFT=$(env -i PATH="$PATH" bash -c \
-              'source "$0" >/dev/null 2>&1; compgen -v POSTGRES_SHARED_BUFFERS_VALUE; compgen -v SB_MARKER' "$SCRIPT")
+              'source "$0" >/dev/null 2>&1; compgen -v POSTGRES_SHARED_BUFFERS_VALUE; compgen -v SB_MARKER; compgen -v POSTGRES_SHARED_BUFFERS_INVALID' "$SCRIPT")
           [ -z "$LEFT" ] || fail "leaked into the sourcing shell: $LEFT"
           ok "nothing leaked into the sourcing shell"
 

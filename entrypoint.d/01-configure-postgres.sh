@@ -8,19 +8,19 @@
 #        working; entrypoint.d/02-start-postgres.sh must not (and does not) override this.
 PG_CONF="/opt/polarion/data/postgres-data/postgresql.conf"
 
-# Optional shared_buffers override from POSTGRES_SHARED_BUFFERS (e.g. 512MB), validated
-# before anything is configured: Polarion sets shared_buffers to ~15% of the Docker VM's/
-# host's RAM at initdb (2398 MB on a 16 GB VM) regardless of the container memory limit,
-# which can crowd a small container into an OOM kill. An invalid value must not silently
-# fall back to that too-big default, so it fails this step loudly (polarion_starter.sh
-# reports the failed script in docker logs) without touching the configuration at all.
+# Optional shared_buffers override from POSTGRES_SHARED_BUFFERS (e.g. 512MB): Polarion's
+# installer writes shared_buffers at image build, sized from that machine's RAM (2398 MB on
+# a 16 GB VM) and regardless of the container memory limit, which can crowd a small container
+# into an OOM kill. An invalid value leaves shared_buffers as it is, but the rest of this
+# script still runs; the step then fails (polarion_starter.sh reports it in docker logs).
 POSTGRES_SHARED_BUFFERS_VALUE=""
+POSTGRES_SHARED_BUFFERS_INVALID=""
 if [[ -n "${POSTGRES_SHARED_BUFFERS:-}" ]]; then
     if [[ "$POSTGRES_SHARED_BUFFERS" =~ ^[0-9]+(kB|MB|GB)$ ]]; then
         POSTGRES_SHARED_BUFFERS_VALUE="$POSTGRES_SHARED_BUFFERS"
     else
-        echo "ERROR: invalid POSTGRES_SHARED_BUFFERS='$POSTGRES_SHARED_BUFFERS'. Expected digits plus a unit, e.g. 512MB, 1GB, 256MB or 65536kB. No shared_buffers override applied; fix the value and restart." >&2
-        return 1
+        echo "ERROR: invalid POSTGRES_SHARED_BUFFERS='$POSTGRES_SHARED_BUFFERS'. Expected digits plus a unit, e.g. 512MB, 1GB, 256MB or 65536kB. shared_buffers left as it is; fix the value and restart." >&2
+        POSTGRES_SHARED_BUFFERS_INVALID=1
     fi
 fi
 
@@ -66,7 +66,9 @@ if [ -f "$PG_CONF" ]; then
     # next start. Lines without the marker — settings the user made themselves in this
     # file — are never touched.
     SB_MARKER='# polarion-docker:shared-buffers'
-    sed -i "/ $SB_MARKER\$/d" "$PG_CONF"
+    if [[ -z "$POSTGRES_SHARED_BUFFERS_INVALID" ]]; then
+        sed -i "/ $SB_MARKER\$/d" "$PG_CONF"
+    fi
     if [[ -n "$POSTGRES_SHARED_BUFFERS_VALUE" ]]; then
         echo "shared_buffers = ${POSTGRES_SHARED_BUFFERS_VALUE}  ${SB_MARKER}" >> "$PG_CONF"
         echo "Set PostgreSQL shared_buffers = ${POSTGRES_SHARED_BUFFERS_VALUE} (POSTGRES_SHARED_BUFFERS)."
@@ -95,3 +97,8 @@ else
 fi
 
 unset SB_MARKER POSTGRES_SHARED_BUFFERS_VALUE
+if [[ -n "$POSTGRES_SHARED_BUFFERS_INVALID" ]]; then
+    unset POSTGRES_SHARED_BUFFERS_INVALID
+    return 1
+fi
+unset POSTGRES_SHARED_BUFFERS_INVALID
