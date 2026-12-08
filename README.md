@@ -45,6 +45,7 @@ Polarion's installer is proprietary and manual to set up — PostgreSQL, Apache 
     - [Default Polarion Properties](#default-polarion-properties)
     - [Configuration profiles](#configuration-profiles)
     - [Environment Variables](#environment-variables)
+    - [Small instances and large documents](#small-instances-and-large-documents)
     - [Polarion Copilot \& SALT Licensing](#polarion-copilot--salt-licensing)
     - [External SVN Endpoints](#external-svn-endpoints)
   - [Development \& Debugging](#development--debugging)
@@ -431,6 +432,7 @@ docker exec -it polarion bash -c 'cd /opt/polarion/polarion/secrets-cli && java 
 | :----------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------- |
 | `POLARION_PROFILE` | Configuration profile: `dev` (default, the image's long-standing behaviour) or `prod` (hardened defaults: JDWP, Swagger UI, stack traces, ad hoc scripting servlet and Mailpit off, CORS not written, PostgreSQL localhost-only, scripting limits 10 s/10 s, 7 days of monitor history, 2612+ admin password kept). See [Configuration profiles](#configuration-profiles). | `dev` |
 | `JAVA_OPTS`        | Java memory and VM arguments. `-Xms`/`-Xmx` set the heap. Further `-XX:`, `-Xss`, `-Xlog:` and `-D` flags are appended in one marked line at the end of Polarion's `config.sh` on every start, so they win over the shipped flags and disappear when removed. Entries with quotes, spaces, `$`, `*` or other shell characters, `-agentlib`, `-javaagent` and flags that load option files or run programs are skipped with a warning. `-D` values are hidden in this script's log, but remain readable in `config.sh` and the process list, and Polarion's own start script prints that process list to `docker logs`: never put secrets in `JAVA_OPTS`. | `-Xmx3g -Xms3g`               |
+| `POSTGRES_SHARED_BUFFERS` | Explicit PostgreSQL `shared_buffers` for containers with a small memory limit: Polarion otherwise sizes `shared_buffers` from the Docker VM's RAM (about 15% — 2398 MB on a 16 GB VM) regardless of the container limit, which can crowd a small container into an OOM kill. Written as a marked line at the end of `postgres-data/postgresql.conf` on every start (the same rebuild-on-start pattern as `JAVA_OPTS` in `config.sh`), so PostgreSQL uses the last occurrence; unset or empty removes the line again on the next start, and `shared_buffers` lines without the marker (your own edits) are never touched. Format: digits plus `kB`/`MB`/`GB`, e.g. `512MB`; anything else fails the start step with an error and writes nothing. See [Small instances and large documents](#small-instances-and-large-documents). | _(unset → Polarion's baked-in value)_ |
 | `JDWP_ENABLED`     | Enable Java Debug Wire Protocol. The profile decides the default (`dev`: on, `prod`: off); an explicit value beats the profile.                                                                                                                                                                                                          | profile: `true` (dev) / `false` (prod) |
 | `POLARION_RESET_ADMIN_PASSWORD` | Polarion 2612+ resets the generated admin password to the documented `admin` (the dev profile) or keeps the generated secret (the prod profile). An explicit `true`/`false` beats the profile. | profile: `true` (dev) / `false` (prod) |
 | `ALLOWED_HOSTS`    | Comma-separated list of allowed host headers                                                                                                                                                                                                                                                                                            | `localhost,127.0.0.1,0.0.0.0` |
@@ -446,6 +448,38 @@ docker exec -it polarion bash -c 'cd /opt/polarion/polarion/secrets-cli && java 
 | `BASE_URL_REWRITE` | `false` turns off the Apache filter that rewrites Polarion's fixed `base.url` (`http://localhost/`) in JSON/HTML answers to the host:port the client used. **On by default**: any published host port works without extra parameters (REST `links`, Apps, core plugins). `base.url` itself stays `http://localhost`. | `true` |
 | `BASE_URL` | Production behind a domain or reverse proxy: public URL as `scheme://host[:port]`, e.g. `https://polarion.example.com`. Written into `base.url` on every start (emails, jobs, exports and REST links then carry it) and replaces the Host-based filter. Invalid values are ignored with a warning. Unset = `http://localhost` plus the per-request filter. | unset |
 | `TZ`               | Container clock timezone (IANA name, e.g. `Europe/Berlin`). **Auto-detected by default** — `polarionctl.sh` detects and passes it; the `docker run`/Compose examples pass it as `TZ` and also bind-mount `/etc/localtime` as a fallback. The mount alone is not enough on Docker Desktop (macOS/Windows), which serves it from its Linux VM (UTC); the container then logs a NOTE. A `docker run` without `TZ` or the mount stays on UTC and logs a warning. Set `TZ`/`POLARION_TZ` to force a different zone. Version-branch images built before 2026-10-13 don't auto-detect at all (re-pull). | _(auto-detected)_             |
+
+### Small instances and large documents
+
+Polarion sets its bundled PostgreSQL's `shared_buffers` to about 15% of the **Docker VM's** RAM
+(2398 MB on a 16 GB VM), regardless of the container's own memory limit. On a small container
+that baked-in value alone can push the container over its limit. `POSTGRES_SHARED_BUFFERS`
+(e.g. `512MB`) writes an explicit `shared_buffers` line into `postgres-data/postgresql.conf` on
+every start; unset or empty restores the previous behaviour and removes that line again (lines
+you added to the file yourself are never touched).
+
+Measurements — **one run each**, on a MacBook with OrbStack, opening one LiveDoc with 5000 items
+in a project with about 20000 further work items, with `-Xms1g`:
+
+| Container memory limit | Settings | Result |
+| :--------------------- | :------- | :----- |
+| 6144 MB | `-Xmx2g`, `shared_buffers` 512MB | Passed. Peak container memory 4488 MB. First open of the document 330 s, later opens about 10 s. |
+| 4608 MB | same settings | No errors, but the run was cut off; first open of the document took 771 s. |
+| 4096 MB and below | heap `-Xmx` 1.5g to 2.5g, `shared_buffers` 256MB to the default | OOM-killed. |
+| 5120 MB | — | Not measured. |
+
+These are single runs, not a benchmark — treat them as orientation, not as guarantees.
+**For large documents, size the container at 6144 MB**, for example:
+
+```bash
+docker run -d --name polarion --memory 6g \
+  -e JAVA_OPTS="-Xmx2g -Xms1g" \
+  -e POSTGRES_SHARED_BUFFERS=512MB \
+  polarion:local
+```
+
+With Compose, set `POSTGRES_SHARED_BUFFERS` on the host shell (bare pass-through, like `TZ`):
+`POSTGRES_SHARED_BUFFERS=512MB docker compose up -d`.
 
 ### Polarion Copilot & SALT Licensing
 
