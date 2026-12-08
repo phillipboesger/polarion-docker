@@ -53,8 +53,8 @@ services:
       # Outbound HTTP hosts Polarion scripts may call (scripting.httpClient.allowedHosts).
       # Bare pass-through, like TZ: set on the host shell to widen the http://localhost default.
       - SCRIPTING_ALLOWED_HOSTS
-      # Optional: explicit PostgreSQL shared_buffers for small containers (e.g. 512MB). Polarion
-      # sizes shared_buffers from the Docker VM's RAM (about 15%), which is often too big when a
+      # Optional: explicit PostgreSQL shared_buffers for small containers (e.g. 512MB). The value
+      # written at image build (about 15% of the build machine's RAM) is often too big when a
       # low mem_limit is set. Bare pass-through, like TZ; unset = default, see the README's
       # "Small instances and large documents" section.
       - POSTGRES_SHARED_BUFFERS

@@ -16,10 +16,13 @@ PG_CONF="/opt/polarion/data/postgres-data/postgresql.conf"
 POSTGRES_SHARED_BUFFERS_VALUE=""
 POSTGRES_SHARED_BUFFERS_INVALID=""
 if [[ -n "${POSTGRES_SHARED_BUFFERS:-}" ]]; then
-    if [[ "$POSTGRES_SHARED_BUFFERS" =~ ^[0-9]+(kB|MB|GB)$ ]]; then
+    # 128kB is PostgreSQL's minimum (the server refuses to start below it); a leading zero
+    # would be read as octal. Values too large for the container are not checked.
+    if [[ "$POSTGRES_SHARED_BUFFERS" =~ ^([1-9][0-9]*)(kB|MB|GB)$ ]] &&
+        { [[ "${BASH_REMATCH[2]}" != kB ]] || ((BASH_REMATCH[1] >= 128)); }; then
         POSTGRES_SHARED_BUFFERS_VALUE="$POSTGRES_SHARED_BUFFERS"
     else
-        echo "ERROR: invalid POSTGRES_SHARED_BUFFERS='$POSTGRES_SHARED_BUFFERS'. Expected digits plus a unit, e.g. 512MB, 1GB, 256MB or 65536kB. shared_buffers left as it is; fix the value and restart." >&2
+        echo "ERROR: invalid POSTGRES_SHARED_BUFFERS='$POSTGRES_SHARED_BUFFERS'. Expected a number (no leading zero, at least 128kB) plus kB, MB or GB, e.g. 512MB, 1GB or 65536kB. shared_buffers left as it is; fix the value and restart." >&2
         POSTGRES_SHARED_BUFFERS_INVALID=1
     fi
 fi
@@ -70,6 +73,8 @@ if [ -f "$PG_CONF" ]; then
         sed -i "/ $SB_MARKER\$/d" "$PG_CONF"
     fi
     if [[ -n "$POSTGRES_SHARED_BUFFERS_VALUE" ]]; then
+        # A hand-edited file may lack the final newline: never glue the override onto it.
+        if [[ -n "$(tail -c1 "$PG_CONF")" ]]; then echo >> "$PG_CONF"; fi
         echo "shared_buffers = ${POSTGRES_SHARED_BUFFERS_VALUE}  ${SB_MARKER}" >> "$PG_CONF"
         echo "Set PostgreSQL shared_buffers = ${POSTGRES_SHARED_BUFFERS_VALUE} (POSTGRES_SHARED_BUFFERS)."
     fi

@@ -1851,9 +1851,20 @@ jobs:
           [ "$(marked_count)" = 0 ] || fail "empty value wrote a marked line"
           ok "empty value behaves like unset"
 
+          # a file without a final newline: the user's last line stays intact through set and unset
+          reset; printf 'work_mem = 8MB' >> "$PG_CONF"
+          run 128kB
+          [ "$RUN_RC" = 0 ] || fail "128kB (the minimum) was rejected, rc $RUN_RC"
+          grep -qxF "work_mem = 8MB" "$PG_CONF" || fail "override glued onto the user's last line"
+          grep -qxF "shared_buffers = 128kB  # $MARKER" "$PG_CONF" || fail "no marked line after a missing newline"
+          run unset
+          grep -qxF "work_mem = 8MB" "$PG_CONF" || fail "user's last line lost on unset"
+          ok "a missing final newline does not damage the user's last line"
+
           # invalid values: clear error, the step fails, nothing is written or executed
           BAD=('512 MB' '512mb' '512' '512TB' '-512MB' '512MiB' '1e3MB' 'abc' '512MB extra'
-              '512MB; touch PWN' '512MB $(touch PWN)' '512MB `touch PWN`' "$(printf '512MB\n256MB')")
+              '0MB' '08MB' '0512MB' '1kB' '127kB'
+              "512MB; touch $PWN" '512MB $(touch '"$PWN"')' '512MB `touch '"$PWN"'`' "$(printf '512MB\n256MB')")
           for bad in "${BAD[@]}"; do
               reset; snapshot; run "$bad"
               [ "$RUN_RC" = 1 ] || fail "invalid value '$bad' did not fail the step (rc $RUN_RC)"

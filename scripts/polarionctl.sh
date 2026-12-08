@@ -155,6 +155,8 @@ case "${action}" in
 		# (scripting.httpClient.allowedHosts runtime property). Only forwarded when set,
 		# so default starts are unchanged (the image then seeds http://localhost).
 		if [ -n "${SCRIPTING_ALLOWED_HOSTS:-}" ]; then extra_env_args+=(-e "SCRIPTING_ALLOWED_HOSTS=${SCRIPTING_ALLOWED_HOSTS}"); fi
+		# Optional PostgreSQL shared_buffers for small containers; forwarded only when set.
+		if [ -n "${POSTGRES_SHARED_BUFFERS:-}" ]; then extra_env_args+=(-e "POSTGRES_SHARED_BUFFERS=${POSTGRES_SHARED_BUFFERS}"); fi
 		# POLARION_TZ is auto-detected from this host by polarion-runtime-lib.sh; set it (or
 		# plain TZ) before calling this script to force a different zone instead.
 		if [ -n "${POLARION_TZ}" ]; then
