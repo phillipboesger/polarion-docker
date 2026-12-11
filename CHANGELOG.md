@@ -32,9 +32,12 @@ commit, then `git tag <date> && git push origin <date>` and
   start step and leaves `shared_buffers` as it is (an override from an earlier valid start stays in
   place). Wired into `docker-compose.yml` and `docker-compose.dev.yml` as bare pass-through,
   like `TZ`, and forwarded by `polarionctl.sh` when set. Documented in the README's new "Small instances and large documents" section,
-  with first measurements (one run each, MacBook/OrbStack, 5000-item LiveDoc open: 6144 MB
-  container limit with `-Xmx2g` and `shared_buffers 512MB` passed at a 4488 MB peak; 4096 MB
-  and below were OOM-killed). Covered by the new `postgres-shared-buffers-tests` CI job.
+  with measurements (one run each, MacBook/OrbStack): the 4 GB default with `POSTGRES_SHARED_BUFFERS=512MB`
+  and `-Xmx2g -Xms1g` handles a 500-item LiveDoc (peak 3772 MB of the 4096 limit, all items
+  returned, no errors), while a 5000-item LiveDoc open failed at a 4096 MB limit (memory peaked at
+  the limit, 3 kernel OOM kills, HTTP 503s) and passed only at 6144 MB (peak 4488 MB), so the
+  README now recommends 4 GB for about 500 items and 6144 MB only as the 5000-item load-test
+  size. Covered by the new `postgres-shared-buffers-tests` CI job.
 
 ## [2026-12-06]
 

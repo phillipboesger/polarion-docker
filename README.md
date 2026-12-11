@@ -458,18 +458,29 @@ that baked-in value alone can push the container over its limit. `POSTGRES_SHARE
 every start; unset or empty restores the previous behaviour and removes that line again (lines
 you added to the file yourself are never touched).
 
-Measurements — **one run each**, on a MacBook with OrbStack, opening one LiveDoc with 5000 items
-in a project with about 20000 further work items, with `-Xms1g`:
+**For normal work with large documents of up to about 500 items, the default 4 GB container is
+enough**, with `POSTGRES_SHARED_BUFFERS=512MB` and `JAVA_OPTS="-Xmx2g -Xms1g"`. One run, on a
+MacBook with OrbStack, against the bigdoc fixture (a 500-item LiveDoc in a project with about
+20000 further work items):
+
+| Container memory limit | Settings | Result |
+| :--------------------- | :------- | :----- |
+| 4096 MB | `-Xmx2g -Xms1g`, `shared_buffers` 512MB | Passed, all 500 items returned on every repetition. Peak container memory 3772 MB of the 4096 limit. Boot 52 s. First open of the document 7.9 s, later opens 0.4 to 0.6 s. First save 10.9 s, later saves 0.2 to 0.7 s. List export of 6667 items 3.2 s warm, 26 s cold. |
+
+**5000-item load tests.** A 5000-item LiveDoc is an extreme load test, not a normal document.
+One run each, on a MacBook with OrbStack, opening one LiveDoc with 5000 items in a project with
+about 20000 further work items, with `-Xms1g`:
 
 | Container memory limit | Settings | Result |
 | :--------------------- | :------- | :----- |
 | 6144 MB | `-Xmx2g`, `shared_buffers` 512MB | Passed. Peak container memory 4488 MB. First open of the document 330 s, later opens about 10 s. |
 | 4608 MB | same settings | No errors, but the run was cut off; first open of the document took 771 s. |
+| 4096 MB | `-Xmx2g -Xms1g`, `shared_buffers` 512MB | Failed. The first open returned only 4800 items; the next two opens returned 0 items with HTTP 503. Container memory peaked at the 4096 MB limit, the kernel counted 3 OOM kills, and the JVM did not survive the workload. |
 | 4096 MB and below | heap `-Xmx` 1.5g to 2.5g, `shared_buffers` 256MB to the default | OOM-killed. |
-| 5120 MB | — | Not measured. |
+| 5120 MB |   | Not measured. |
 
-These are single runs, not a benchmark — treat them as orientation, not as guarantees.
-**For large documents, size the container at 6144 MB**, for example:
+These are single runs, not a benchmark: treat them as orientation, not as guarantees.
+**Only for 5000-item load tests, size the container at 6144 MB**, for example:
 
 ```bash
 docker run -d --name polarion --memory 6g \
@@ -479,8 +490,9 @@ docker run -d --name polarion --memory 6g \
 ```
 
 `polarionctl.sh` and the Compose files pass `POSTGRES_SHARED_BUFFERS` through from the host shell.
-The Compose files also fix `mem_limit: 4g` and `JAVA_OPTS=-Xmx3g -Xms3g`, inside the range that was
-OOM-killed above: for large documents edit both (`6g`, `-Xmx2g -Xms1g`) or set them in an override file.
+The Compose files also fix `mem_limit: 4g` and `JAVA_OPTS=-Xmx3g -Xms3g`; the 4 GB limit fits the
+500-item sizing above, but for 5000-item load tests edit both (`6g`, `-Xmx2g -Xms1g`) or set them
+in an override file.
 
 ### Polarion Copilot & SALT Licensing
 
