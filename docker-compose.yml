@@ -53,6 +53,11 @@ services:
       # Outbound HTTP hosts Polarion scripts may call (scripting.httpClient.allowedHosts).
       # Bare pass-through, like TZ: set on the host shell to widen the http://localhost default.
       - SCRIPTING_ALLOWED_HOSTS
+      # Optional: explicit PostgreSQL shared_buffers for small containers (e.g. 512MB). The value
+      # written at image build (about 15% of the build machine's RAM) is often too big when a
+      # low mem_limit is set. Bare pass-through, like TZ; unset = default, see the README's
+      # "Small instances and large documents" section.
+      - POSTGRES_SHARED_BUFFERS
     volumes:
       # Matches the container clock to the host's real timezone with no configuration needed.
       # Mounted to /etc/host-localtime, not /etc/localtime directly: entrypoint.d/00-configure

@@ -18,6 +18,27 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+### Added
+
+- `POSTGRES_SHARED_BUFFERS` (e.g. `512MB`) sets the bundled PostgreSQL's `shared_buffers`
+  explicitly, for containers whose memory limit is smaller than the Docker VM's RAM: Polarion
+  otherwise writes about 15% of the build machine's RAM at image build (2398 MB on a 16 GB VM),
+  regardless of the container limit, which can crowd a small container into an OOM kill. The
+  value is written as one marked line at the end of `postgres-data/postgresql.conf` on every
+  start (the same rebuild-on-start pattern as the `JAVA_OPTS` line in `config.sh`), so
+  PostgreSQL uses the last occurrence: unsetting or emptying the variable removes the line
+  again on the next start, and `shared_buffers` lines without the marker (your own edits) are
+  never touched. The format is a number without leading zero plus `kB`/`MB`/`GB` (at least `128kB`); anything else is reported as a failed
+  start step and leaves `shared_buffers` as it is (an override from an earlier valid start stays in
+  place). Wired into `docker-compose.yml` and `docker-compose.dev.yml` as bare pass-through,
+  like `TZ`, and forwarded by `polarionctl.sh` when set. Documented in the README's new "Small instances and large documents" section,
+  with measurements (one run each, MacBook/OrbStack): the 4 GB default with `POSTGRES_SHARED_BUFFERS=512MB`
+  and `-Xmx2g -Xms1g` handles a 500-item LiveDoc (peak 3772 MB of the 4096 limit, all items
+  returned, no errors), while a 5000-item LiveDoc open failed at a 4096 MB limit (memory peaked at
+  the limit, 3 kernel OOM kills, HTTP 503s) and passed only at 6144 MB (peak 4488 MB), so the
+  README now recommends 4 GB for about 500 items and 6144 MB only as the 5000-item load-test
+  size. Covered by the new `postgres-shared-buffers-tests` CI job.
+
 ## [2026-12-06]
 
 ### Security

@@ -7,6 +7,26 @@
 #        localhost:5433 (com.polarion.platform.internalPG), so internal connections keep
 #        working; entrypoint.d/02-start-postgres.sh must not (and does not) override this.
 PG_CONF="/opt/polarion/data/postgres-data/postgresql.conf"
+
+# Optional shared_buffers override from POSTGRES_SHARED_BUFFERS (e.g. 512MB): Polarion's
+# installer writes shared_buffers at image build, sized from that machine's RAM (2398 MB on
+# a 16 GB VM) and regardless of the container memory limit, which can crowd a small container
+# into an OOM kill. An invalid value leaves shared_buffers as it is, but the rest of this
+# script still runs; the step then fails (polarion_starter.sh reports it in docker logs).
+POSTGRES_SHARED_BUFFERS_VALUE=""
+POSTGRES_SHARED_BUFFERS_INVALID=""
+if [[ -n "${POSTGRES_SHARED_BUFFERS:-}" ]]; then
+    # 128kB is PostgreSQL's minimum (the server refuses to start below it); a leading zero
+    # would be read as octal. Values too large for the container are not checked.
+    if [[ "$POSTGRES_SHARED_BUFFERS" =~ ^([1-9][0-9]*)(kB|MB|GB)$ ]] &&
+        { [[ "${BASH_REMATCH[2]}" != kB ]] || ((BASH_REMATCH[1] >= 128)); }; then
+        POSTGRES_SHARED_BUFFERS_VALUE="$POSTGRES_SHARED_BUFFERS"
+    else
+        echo "ERROR: invalid POSTGRES_SHARED_BUFFERS='$POSTGRES_SHARED_BUFFERS'. Expected a number (no leading zero, at least 128kB) plus kB, MB or GB, e.g. 512MB, 1GB or 65536kB. shared_buffers left as it is; fix the value and restart." >&2
+        POSTGRES_SHARED_BUFFERS_INVALID=1
+    fi
+fi
+
 if [[ "${POLARION_PROFILE:-dev}" == "prod" ]]; then
     pg_listen_value="'localhost'"
     echo "Configuring PostgreSQL to listen on localhost only (prod profile)..."
@@ -40,6 +60,24 @@ if [ -f "$PG_CONF" ]; then
             echo "log_timezone = '${pg_timezone}'"
         } >> "$PG_CONF"
     fi
+
+    # shared_buffers override (see the validation at the top of this script), applied in a
+    # marked line that is rebuilt on every start, the same way JAVA_OPTS lands in
+    # config.sh (entrypoint.d/06-configure-java.sh): PostgreSQL uses the last occurrence of
+    # a setting, so the marked line wins over Polarion's baked-in one, and removing the
+    # marked lines first means an override that is unset (or empty) again is gone on the
+    # next start. Lines without the marker — settings the user made themselves in this
+    # file — are never touched.
+    SB_MARKER='# polarion-docker:shared-buffers'
+    if [[ -z "$POSTGRES_SHARED_BUFFERS_INVALID" ]]; then
+        sed -i "/ $SB_MARKER\$/d" "$PG_CONF"
+    fi
+    if [[ -n "$POSTGRES_SHARED_BUFFERS_VALUE" ]]; then
+        # A hand-edited file may lack the final newline: never glue the override onto it.
+        if [[ -n "$(tail -c1 "$PG_CONF")" ]]; then echo >> "$PG_CONF"; fi
+        echo "shared_buffers = ${POSTGRES_SHARED_BUFFERS_VALUE}  ${SB_MARKER}" >> "$PG_CONF"
+        echo "Set PostgreSQL shared_buffers = ${POSTGRES_SHARED_BUFFERS_VALUE} (POSTGRES_SHARED_BUFFERS)."
+    fi
 else
     echo "WARNING: $PG_CONF not found! Database might not be initialized correctly."
 fi
@@ -62,3 +100,10 @@ if [ -f "$PG_HBA" ]; then
 else
     echo "WARNING: $PG_HBA not found!"
 fi
+
+unset SB_MARKER POSTGRES_SHARED_BUFFERS_VALUE
+if [[ -n "$POSTGRES_SHARED_BUFFERS_INVALID" ]]; then
+    unset POSTGRES_SHARED_BUFFERS_INVALID
+    return 1
+fi
+unset POSTGRES_SHARED_BUFFERS_INVALID
