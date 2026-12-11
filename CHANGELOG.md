@@ -18,6 +18,8 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+## [2026-12-11]
+
 ### Added
 
 - `POSTGRES_SHARED_BUFFERS` (e.g. `512MB`) sets the bundled PostgreSQL's `shared_buffers`
