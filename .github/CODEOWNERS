@@ -1,0 +1,2 @@
+# Branch ruleset "Default branch: owner review": pull requests the owner did not open need the owner.
+* @phillipboesger
