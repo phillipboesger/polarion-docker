@@ -34,7 +34,7 @@ both `docker build` and `docker run`.
 
 The pre-built image is access-restricted, it is not public. Ask the repository
 owner for access, then log in with a GitHub token that has the `read:packages`
-scope (README, "Option B"). Without access, build locally (README, "Option A").
+scope ([Installation](./installation.md#option-b-pre-built-images)). Without access, build locally ([Option A](./installation.md#option-a-local-build-recommended)).
 
 ### Which tag or branch do I use?
 
@@ -46,7 +46,17 @@ that branch. To see which build a container really runs, read its labels:
 docker ps --format '{{.Names}}\t{{.Label "polarion.build"}}'
 ```
 
+### Anything special about Apple `container`?
+
+- **Apple `container` builder:** `bash scripts/polarionctl.sh build-image` starts the builder on demand with an `8g` cap and stops it again after the image build finishes.
+- **Apple `container` first start:** A cold `linux/amd64` start on Apple silicon can spend multiple minutes in image unpacking before the container becomes visible or HTTP responds.
+
 ## Start and access
+
+### Which ports must be free?
+
+80, 5005 and 5433, plus 8025 for the Mailpit web UI (published on loopback).
+SMTP stays inside the container; port 25 is only published if you add `-p 25:25`.
 
 ### When is Polarion ready?
 
@@ -60,15 +70,16 @@ and `docker ps` shows `healthy`.
 
 The Polarion default user is `admin` / `admin`. Without a `polarion.lic` in
 `files/` Polarion uses its own trial or activation flow. With a license file it
-is synced into the container on start (README, "Option A", step 3). A SALT
+is synced into the container on start ([Option A](./installation.md#option-a-local-build-recommended), step 3). A SALT
 license server is switched on with `SALT_LICENSE_SERVER`.
 
 ### Can I reach Polarion under another hostname or port?
 
-Use `http://localhost` on the Docker host. `base.url`, `repo` and
-`controlHostname` are set to `localhost` on every start on purpose, so a
-different hostname or port can be rejected, and links in mails keep pointing to
-`localhost`. If you must use another hostname, add it to `ALLOWED_HOSTS`
+Any published host port works: `base.url` stays `http://localhost`, and an
+Apache filter rewrites it in JSON/HTML answers to the host and port you used
+(`BASE_URL_REWRITE=false` turns that off). For a domain or reverse proxy, set
+`BASE_URL`, so that mails and exports carry it too. Another hostname must also
+be listed in `ALLOWED_HOSTS`
 (default `localhost,127.0.0.1,0.0.0.0`), which feeds Tomcat's host safe-list:
 
 ```bash
@@ -91,7 +102,7 @@ An embedded Mailpit catches them by default (web UI on port 8025). Set
 
 Do not point SVN clients at `/repo`. It only knows Polarion's system user.
 Use `http://<host>/repo-local` with your Polarion user and password. On 2512+
-it answers once Polarion is up (README, "External SVN Endpoints").
+it answers once Polarion is up ([External SVN Endpoints](./configuration.md#external-svn-endpoints)).
 
 ## Data and shutdown
 
