@@ -16,6 +16,10 @@ POLARION_DB_PORT="${POLARION_DB_PORT:-5433}"
 POLARION_JDWP_PORT="${POLARION_JDWP_PORT:-5005}"
 POLARION_MAILPIT_PORT="${POLARION_MAILPIT_PORT:-8025}"
 POLARION_BIND_HOST="${POLARION_BIND_HOST:-127.0.0.1}"
+# Host address for the database, JDWP debugger and Mailpit ports. Loopback by default because
+# those services are unauthenticated or use documented dev credentials. Set 0.0.0.0 (or a LAN
+# address) only on a trusted network. POLARION_BIND_HOST stays HTTP-only.
+POLARION_DEBUG_BIND_HOST="${POLARION_DEBUG_BIND_HOST:-127.0.0.1}"
 POLARION_JAVA_OPTS="${POLARION_JAVA_OPTS:--Xmx3g -Xms3g}"
 # JDWP debugging. NOT defaulted: forwarded to the container only when explicitly set here,
 # so the image's configuration profile (entrypoint.d/00-load-profile.sh) decides the

@@ -63,8 +63,8 @@ container run -d \
   --cpus 8 \
   --memory 4g \
   -p 0.0.0.0:8080:80 \
-  -p 0.0.0.0:5433:5433 \
-  -p 0.0.0.0:5005:5005 \
+  -p 127.0.0.1:5433:5433 \
+  -p 127.0.0.1:5005:5005 \
   -e JAVA_OPTS="-Xmx3g -Xms3g" \
   -e JDWP_ENABLED=true \
   -e TZ="$(readlink /etc/localtime | sed 's#.*zoneinfo/##')" \
@@ -88,7 +88,7 @@ For access from another machine on the same network, use:
 http://<your-mac-ip>:8080/polarion/
 ```
 
-This repository's `.vscode/tasks.json` publishes on `0.0.0.0` and defaults to `POLARION_HTTP_PORT=8080`, so the expected URLs are `http://127.0.0.1:8080/polarion/` locally and `http://<your-mac-ip>:8080/polarion/` from outside.
+This repository's `.vscode/tasks.json` publishes on `0.0.0.0` and defaults to `POLARION_HTTP_PORT=8080`, so the expected URLs are `http://127.0.0.1:8080/polarion/` locally and `http://<your-mac-ip>:8080/polarion/` from outside. This applies to HTTP only: the database, JDWP and Mailpit ports stay on `127.0.0.1` unless `POLARION_DEBUG_BIND_HOST` is set.
 
 ## VS Code Tasks
 
@@ -132,7 +132,7 @@ Recommended order for Apple `container`:
 - The current documented Apple path assumes `linux/amd64` with `--rosetta`. Native `arm64` validation for Polarion is still an open item.
 - The JDWP debugger attach configuration remains the same because the Apple task maps host port `5005` to container port `5005`.
 - `bash scripts/polarionctl.sh build-image` starts the builder on demand with an `8g` cap and stops it again after the build.
-- **Mail catcher:** the built-in Mailpit catcher runs by default on the Apple `container` runtime too — publish the web UI with `-p 8025:8025` and open <http://localhost:8025>. To route mail to a real server instead, set `SMTP_HOST` / `SMTP_PORT`; to disable the catcher, set `MAILPIT_EMBEDDED=false`.
+- **Mail catcher:** the built-in Mailpit catcher runs by default on the Apple `container` runtime too — publish the web UI with `-p 127.0.0.1:8025:8025` and open <http://localhost:8025>. To route mail to a real server instead, set `SMTP_HOST` / `SMTP_PORT`; to disable the catcher, set `MAILPIT_EMBEDDED=false`.
 
 ## Logs and Redeploy
 
