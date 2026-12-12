@@ -34,6 +34,6 @@ docker compose -f docker-compose.yml config --quiet   # and docker-compose.dev.y
 
 ## Docs
 
-- User docs: `README.md`, `CHANGELOG.md`, `PLUGIN-DEVELOPMENT.md`, `docs/apple-container.md`, `docs/FAQ.md`.
+- User docs: `README.md` (short landing page; reference detail goes into `docs/`), `docs/installation.md`, `docs/configuration.md`, `docs/development.md`, `docs/versions.md`, `docs/apple-container.md`, `docs/FAQ.md`, `PLUGIN-DEVELOPMENT.md`, `CHANGELOG.md`.
 - Automation agents (Playwright captures, dev flow, logs, troubleshooting): `docs/agent-automation.md`; skill `.github/skills/polarion-docker-agents/SKILL.md`.
 - Path-scoped rules in `.claude/rules/`: `startup-chain.md` (entrypoint.d, polarion_starter.sh), `version-branches.md` (branch/tag model, CI), `dockerfile.md` (Dockerfile, scripts, compose).
