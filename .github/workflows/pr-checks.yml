@@ -1631,7 +1631,7 @@ jobs:
             -Djava.awt.headless=true"
           export PSVN_OTHER=1
           EOF
-          grep -v UseBiasedLocking "$WORK/fixture.sh" > "$WORK/base.sh"
+          sed 's/-XX:+UseBiasedLocking//' "$WORK/fixture.sh" > "$WORK/base.sh"
           sed -e 's/-Xmx2g/-Xmx4g/' "$WORK/base.sh" > "$WORK/xmx4.sh"
 
           reset() { cp "$WORK/fixture.sh" "$CFG"; }
