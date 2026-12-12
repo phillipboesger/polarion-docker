@@ -1508,9 +1508,9 @@ html { scroll-padding-top: 90px; }
   <span style="color:#93c5fd">--platform</span> linux/amd64 \
   <span style="color:#93c5fd">--memory</span> 4g \
   <span style="color:#93c5fd">-p</span> 80:80 \
-  <span style="color:#93c5fd">-p</span> 8025:8025 \
-  <span style="color:#93c5fd">-p</span> 5433:5433 \
-  <span style="color:#93c5fd">-p</span> 5005:5005 \
+  <span style="color:#93c5fd">-p</span> 127.0.0.1:8025:8025 \
+  <span style="color:#93c5fd">-p</span> 127.0.0.1:5433:5433 \
+  <span style="color:#93c5fd">-p</span> 127.0.0.1:5005:5005 \
   <span style="color:#93c5fd">-e</span> JAVA_OPTS=<span style="color:#fde68a">"-Xmx3g -Xms3g"</span> \
   <span style="color:#93c5fd">-e</span> JDWP_ENABLED=<span style="color:#fde68a">true</span> \
   <span style="color:#93c5fd">-e</span> TZ=<span style="color:#fde68a">"$(readlink /etc/localtime | sed 's#.*zoneinfo/##')"</span> \
@@ -1582,7 +1582,7 @@ html { scroll-padding-top: 90px; }
   <span style="color:#93c5fd">"port"</span>: <span style="color:#86efac">5005</span>
 }
 
-<span style="color:#6b7280">// Container must be started with JDWP enabled (-p 5005:5005 -e JDWP_ENABLED=true)</span>
+<span style="color:#6b7280">// Container must be started with JDWP enabled (-p 127.0.0.1:5005:5005 -e JDWP_ENABLED=true)</span>
 <span style="color:#6b7280">// Then use the VS Code "Debugger: Attach" task or F5</span>
 <span style="color:#6b7280">// Set breakpoints in your plugin or Polarion classes — they hit live.</span></pre>
       </div>
@@ -1601,9 +1601,9 @@ html { scroll-padding-top: 90px; }
   <span style="color:#93c5fd">--platform</span> linux/amd64 \
   <span style="color:#93c5fd">--memory</span> 4g \
   <span style="color:#93c5fd">-p</span> 80:80 \       <span style="color:#6b7280"># Polarion web UI → http://localhost/</span>
-  <span style="color:#93c5fd">-p</span> 8025:8025 \   <span style="color:#6b7280"># Mailpit        → http://localhost:8025/</span>
-  <span style="color:#93c5fd">-p</span> 5433:5433 \   <span style="color:#6b7280"># PostgreSQL</span>
-  <span style="color:#93c5fd">-p</span> 5005:5005 \   <span style="color:#6b7280"># JDWP debugger</span>
+  <span style="color:#93c5fd">-p</span> 127.0.0.1:8025:8025 \   <span style="color:#6b7280"># Mailpit        → http://localhost:8025/</span>
+  <span style="color:#93c5fd">-p</span> 127.0.0.1:5433:5433 \   <span style="color:#6b7280"># PostgreSQL</span>
+  <span style="color:#93c5fd">-p</span> 127.0.0.1:5005:5005 \   <span style="color:#6b7280"># JDWP debugger</span>
   <span style="color:#93c5fd">-e</span> JAVA_OPTS=<span style="color:#fde68a">"-Xmx3g -Xms3g"</span> \
   <span style="color:#93c5fd">-e</span> JDWP_ENABLED=<span style="color:#fde68a">true</span> \
   <span style="color:#93c5fd">-e</span> TZ=<span style="color:#fde68a">"$(readlink /etc/localtime | sed 's#.*zoneinfo/##')"</span> \
