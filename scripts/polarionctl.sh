@@ -155,6 +155,8 @@ case "${action}" in
 		# (scripting.httpClient.allowedHosts runtime property). Only forwarded when set,
 		# so default starts are unchanged (the image then seeds http://localhost).
 		if [ -n "${SCRIPTING_ALLOWED_HOSTS:-}" ]; then extra_env_args+=(-e "SCRIPTING_ALLOWED_HOSTS=${SCRIPTING_ALLOWED_HOSTS}"); fi
+		# Optional PostgreSQL shared_buffers for small containers; forwarded only when set.
+		if [ -n "${POSTGRES_SHARED_BUFFERS:-}" ]; then extra_env_args+=(-e "POSTGRES_SHARED_BUFFERS=${POSTGRES_SHARED_BUFFERS}"); fi
 		# POLARION_TZ is auto-detected from this host by polarion-runtime-lib.sh; set it (or
 		# plain TZ) before calling this script to force a different zone instead.
 		if [ -n "${POLARION_TZ}" ]; then
@@ -180,9 +182,9 @@ case "${action}" in
 				--cpus "${POLARION_CONTAINER_CPUS}"
 				--memory "${POLARION_CONTAINER_MEMORY}"
 				-p "${POLARION_BIND_HOST}:${POLARION_HTTP_PORT}:80"
-				-p "${POLARION_BIND_HOST}:${POLARION_DB_PORT}:5433"
-				-p "${POLARION_BIND_HOST}:${POLARION_JDWP_PORT}:5005"
-				-p "${POLARION_BIND_HOST}:${POLARION_MAILPIT_PORT}:8025"
+				-p "${POLARION_DEBUG_BIND_HOST}:${POLARION_DB_PORT}:5433"
+				-p "${POLARION_DEBUG_BIND_HOST}:${POLARION_JDWP_PORT}:5005"
+				-p "${POLARION_DEBUG_BIND_HOST}:${POLARION_MAILPIT_PORT}:8025"
 				-e "JAVA_OPTS=${POLARION_JAVA_OPTS}"
 				-v "${POLARION_DATA_VOLUME}:/opt/polarion/data/svn"
 				-v "${POLARION_EXTENSIONS_VOLUME}:/opt/polarion/polarion/extensions"
@@ -205,9 +207,9 @@ case "${action}" in
 				--memory "${POLARION_CONTAINER_MEMORY}"
 				--stop-timeout 120
 				-p "${POLARION_HTTP_PORT}:80"
-				-p "${POLARION_DB_PORT}:5433"
-				-p "${POLARION_JDWP_PORT}:5005"
-				-p "${POLARION_MAILPIT_PORT}:8025"
+				-p "${POLARION_DEBUG_BIND_HOST}:${POLARION_DB_PORT}:5433"
+				-p "${POLARION_DEBUG_BIND_HOST}:${POLARION_JDWP_PORT}:5005"
+				-p "${POLARION_DEBUG_BIND_HOST}:${POLARION_MAILPIT_PORT}:8025"
 				-e "JAVA_OPTS=${POLARION_JAVA_OPTS}"
 				-v "${POLARION_DATA_VOLUME}:/opt/polarion/data/svn"
 				-v "${POLARION_EXTENSIONS_VOLUME}:/opt/polarion/polarion/extensions"
