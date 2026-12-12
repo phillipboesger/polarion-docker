@@ -18,6 +18,60 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+### Changed
+
+- The README is now a short landing page (quick start, features, architecture diagram, essential
+  settings). The reference material moved to `docs/installation.md`, `docs/configuration.md`,
+  `docs/development.md` and `docs/versions.md`. Stale statements were corrected along the way
+  (URL rewriting, hostname and port handling, image tag table).
+
+## [2026-12-11]
+
+### Added
+
+- `POSTGRES_SHARED_BUFFERS` (e.g. `512MB`) sets the bundled PostgreSQL's `shared_buffers`
+  explicitly, for containers whose memory limit is smaller than the Docker VM's RAM: Polarion
+  otherwise writes about 15% of the build machine's RAM at image build (2398 MB on a 16 GB VM),
+  regardless of the container limit, which can crowd a small container into an OOM kill. The
+  value is written as one marked line at the end of `postgres-data/postgresql.conf` on every
+  start (the same rebuild-on-start pattern as the `JAVA_OPTS` line in `config.sh`), so
+  PostgreSQL uses the last occurrence: unsetting or emptying the variable removes the line
+  again on the next start, and `shared_buffers` lines without the marker (your own edits) are
+  never touched. The format is a number without leading zero plus `kB`/`MB`/`GB` (at least `128kB`); anything else is reported as a failed
+  start step and leaves `shared_buffers` as it is (an override from an earlier valid start stays in
+  place). Wired into `docker-compose.yml` and `docker-compose.dev.yml` as bare pass-through,
+  like `TZ`, and forwarded by `polarionctl.sh` when set. Documented in the README's new "Small instances and large documents" section,
+  with measurements (one run each, MacBook/OrbStack): the 4 GB default with `POSTGRES_SHARED_BUFFERS=512MB`
+  and `-Xmx2g -Xms1g` handles a 500-item LiveDoc (peak 3772 MB of the 4096 limit, all items
+  returned, no errors), while a 5000-item LiveDoc open failed at a 4096 MB limit (memory peaked at
+  the limit, 3 kernel OOM kills, HTTP 503s) and passed only at 6144 MB (peak 4488 MB), so the
+  README now recommends 4 GB for about 500 items and 6144 MB only as the 5000-item load-test
+  size. Covered by the new `postgres-shared-buffers-tests` CI job.
+
+## [2026-12-06]
+
+### Security
+
+- `scripts/polarionctl.sh start` on Docker no longer publishes the PostgreSQL (5433), JDWP
+  debugger (5005) and Mailpit web UI (8025) ports on all host interfaces. They are bound to
+  `127.0.0.1` by default, so the unauthenticated debugger and the documented dev database
+  credentials are no longer reachable from the LAN. The new `POLARION_DEBUG_BIND_HOST` variable
+  (default `127.0.0.1`) sets the address for those three ports on Docker and Apple `container`;
+  set `0.0.0.0` to opt back in to network exposure. The HTTP port is unchanged (still all
+  interfaces on Docker; `POLARION_BIND_HOST` on Apple `container`). The README, Apple
+  `container` guide and examples in `docs/index.html` publish these ports on `127.0.0.1` too.
+  Covered by a new `debug-port-bind-tests` CI job.
+  - Existing containers keep their old bindings across restarts: recreate them
+    (`polarionctl.sh start`) to apply the new default.
+  - Apple `container`: `POLARION_BIND_HOST=0.0.0.0` (set by the repository's VS Code tasks) used
+    to expose these three ports too; it now needs `POLARION_DEBUG_BIND_HOST`.
+  - Docker Engine on Linux before 28.0.0 may still let hosts on the same network segment reach
+    loopback-published ports; update the engine on shared networks.
+
+### Added
+
+- `JAVA_OPTS` passes further JVM flags to Polarion: `-XX:`, `-Xss`, `-Xlog:` and `-D` entries are appended in one marked line at the end of `config.sh`, rebuilt on every start. They win over shipped flags (the JVM uses the last occurrence), a flag removed from `JAVA_OPTS` is gone on the next start, and manual `config.sh` edits are not touched. Other entries (quotes, `$`, `;`, `|`, `*`, `-agentlib`, `-javaagent`, `-XX:Flags`, `-XX:VMOptionsFile`, `-XX:OnError`, `-XX:OnOutOfMemoryError`, ...) are skipped with a warning. The raw `JAVA_OPTS` value is no longer logged and `-D` values are hidden (Polarion's own start script still prints the process list, so keep secrets out of `JAVA_OPTS`). Covered by the new `jvm-flag-tests` CI job.
+
 ## [2026-12-04]
 
 ### Added
