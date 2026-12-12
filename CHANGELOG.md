@@ -18,6 +18,13 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+### Changed
+
+- The README is now a short landing page (quick start, features, architecture diagram, essential
+  settings). The reference material moved to `docs/installation.md`, `docs/configuration.md`,
+  `docs/development.md` and `docs/versions.md`. Stale statements were corrected along the way
+  (URL rewriting, hostname and port handling, image tag table).
+
 ## [2026-12-11]
 
 ### Added
