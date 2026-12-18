@@ -65,13 +65,13 @@
     .menu nav { position: absolute; top: 100%; inset-inline: 5%; display: grid; gap: 4px; padding: 16px; border: 1px solid var(--line-strong); border-radius: 20px; background: var(--deep); }
     .menu nav .nav-github { justify-content: center; margin-top: 8px; }
     footer { border-top: 1px solid var(--line); font-size: 14px; font-weight: 600; color: var(--sub); }
-    .foot-main { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 34px 0; }
-    .foot-logo { display: inline-flex; align-items: center; min-height: 44px; }
-    .foot-logo img { width: 94px; height: auto; }
-    .foot-links { display: flex; flex-wrap: wrap; gap: 4px; }
-    .foot-links a, .foot-legal a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; }
-    .foot-legal { border-top: 1px solid var(--line); font-size: 13px; font-weight: 400; }
-    .foot-legal .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; padding-block: 8px; }
+    .foot-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; padding-block: 6px; }
+    .foot-logo { display: inline-flex; align-items: center; min-height: 40px; }
+    .foot-logo img { width: 80px; height: auto; }
+    .foot-links, .foot-legal { display: flex; flex-wrap: wrap; }
+    .foot-links a, .foot-legal a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 8px; font-size: 13px; }
+    .foot-row p { font-size: 12px; font-weight: 400; }
+    .foot-legal a { font-weight: 400; }
 
     /* Buttons and links */
     .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 24px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink); font-size: 15px; font-weight: 600; }
@@ -98,7 +98,7 @@
     .model span:nth-child(3) { left: 5%; top: 23%; }
     .model span:nth-child(4) { right: 4%; top: 75%; }
     .model span:nth-child(5) { left: 4%; top: 75%; }
-    .slab > g { transition: transform .6s cubic-bezier(.16,1,.3,1); }
+    .slab > g { transition: transform .9s cubic-bezier(.65,0,.2,1); }
     .wiring { transition: opacity .3s; }
     .separated .wiring { opacity: 0; }
     .separated .slab0 > g { transform: translate(142px,-30px) scale(.69); }
@@ -184,14 +184,62 @@
     .pl-caret::after { content: ''; display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--accent); animation: plblink 1s steps(2) infinite; }
     @keyframes plblink { 50% { opacity: 0; } }
 
-    /* About and closing */
-    .about { display: flex; align-items: flex-start; gap: 40px; }
-    .about img { flex: none; width: 112px; height: 112px; border: 2px solid var(--line-strong); border-radius: 50%; object-fit: cover; }
-    .about p { max-width: 70ch; margin-top: 12px; color: var(--sub); }
-    .about p.eyebrow { color: var(--accent); }
-    .about .actions { margin-top: 16px; }
-    .close { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 48px 0; border-top: 1px solid var(--line); }
-    .close h2 { font-size: 28px; }
+    /* Closing band: who built it, next steps */
+    .closing { border-top: 1px solid var(--line); background: var(--section); padding: 28px 0 24px; }
+    .closing-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 24px 56px; }
+    .closing h2 { font-size: 22px; line-height: 1.25; letter-spacing: -.03em; }
+    .closing p { color: var(--sub); font-size: 14px; line-height: 1.55; }
+    .closing p.eyebrow { margin-top: 4px; color: var(--accent); font-size: 11px; }
+    .about { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: 10px 16px; }
+    .about img { width: 64px; height: 64px; border: 2px solid var(--line-strong); border-radius: 50%; object-fit: cover; }
+    .about > p, .about > .actions { grid-column: 1 / -1; }
+    .closing .actions { gap: 8px 20px; margin-top: 0; }
+    .closing .textlink { min-height: 36px; font-size: 14px; }
+    .cta .section-sub { margin-top: 4px; }
+    .cta .actions { gap: 10px 12px; margin-top: 14px; }
+    .closing .button { min-height: 44px; padding: 8px 20px; font-size: 14px; }
+    .cta .ai { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-top: 10px; }
+
+    /* Motion: the stack floats, light runs up its edges, steps fill in order.
+       motion.js adds scroll reveals and pauses loops out of view. */
+    .slab > g { --lift: -4px; animation: float 3.6s ease-in-out infinite alternate; }
+    .slab0 > g { --lift: -18px; }
+    .slab1 > g { --lift: -12px; animation-delay: -.5s; transition-delay: .06s; }
+    .slab2 > g { --lift: -7px; animation-delay: -1s; transition-delay: .12s; }
+    .slab3 > g { --lift: -2px; animation-delay: -1.5s; transition-delay: .18s; }
+    .separated .slab > g { --lift: -5px; }
+    @keyframes float { to { translate: 0 var(--lift); } }
+    .pulse { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 18 300; stroke-dashoffset: 18; animation: beam 2.6s linear infinite; pointer-events: none; }
+    .pulse-2 { animation-delay: -.9s; }
+    .pulse-3 { animation-delay: -1.7s; }
+    .pulse-floor { stroke: var(--accent); stroke-dasharray: 46 620; stroke-dashoffset: 46; animation: orbit 4.5s linear infinite; }
+    @keyframes beam { to { stroke-dashoffset: -300; } }
+    @keyframes orbit { to { stroke-dashoffset: -620; } }
+    .wiring path { animation: flow 1.4s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -18; } }
+    .pulses { transition: opacity .3s; }
+    .separated .pulses, .separated .pulse-floor { opacity: 0; }
+    .steps > li { position: relative; padding-top: 20px; }
+    .steps > li::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: var(--line-strong); transform-origin: left; }
+    .steps > li::after { content: ''; position: absolute; top: -1px; left: 0; width: 25%; height: 4px; border-radius: 4px; background: var(--accent); opacity: 0; animation: sweep 4.8s ease-in-out infinite; }
+    .steps > li:nth-child(2)::after { animation-delay: 1.6s; }
+    .steps > li:nth-child(3)::after { animation-delay: 3.2s; }
+    @keyframes sweep { 0% { opacity: 0; transform: translateX(0); } 6% { opacity: 1; } 28% { opacity: 1; } 34%, 100% { opacity: 0; transform: translateX(300%); } }
+    .steps.in > li::before { animation: draw .8s ease-out both; }
+    .steps.in > li:nth-child(2)::before { animation-delay: .35s; }
+    .steps.in > li:nth-child(3)::before { animation-delay: .7s; }
+    @keyframes draw { from { transform: scaleX(0); } }
+    .cards > div { transition: translate .3s; }
+    .cards > div:hover { translate: 0 -4px; }
+    .platforms > div:hover { border-top-color: var(--accent); }
+    .feature-icon { transition: scale .3s; transform-origin: left; }
+    .cards > div:hover .feature-icon { scale: 1.2; }
+    .button .icon, .textlink .icon { transition: translate .2s; }
+    .button:hover .icon, .textlink:hover .icon { translate: 3px 0; }
+    .wait { opacity: 0; translate: 0 24px; }
+    .wait.in { opacity: 1; translate: 0 0; transition: opacity .6s cubic-bezier(.16,1,.3,1), translate .6s cubic-bezier(.16,1,.3,1); transition-delay: var(--delay, 0s); }
+    .is-offscreen, .is-offscreen *, .is-offscreen *::before, .is-offscreen *::after { animation-play-state: paused !important; }
+    @media print { .wait { opacity: 1; translate: none; } }
 
     @media (max-width: 1050px) {
       .nav-links { gap: 0; }
@@ -212,8 +260,8 @@
       .install, .viz-inner { grid-template-columns: minmax(0, 1fr); }
       .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .viz-frame { aspect-ratio: 4 / 3.4; }
-      .foot-main { flex-direction: column; align-items: flex-start; gap: 16px; }
-      .foot-links { margin-inline: -10px; }
+      .closing-grid { grid-template-columns: minmax(0, 1fr); }
+      .foot-row { justify-content: flex-start; }
     }
     @media (max-width: 640px) {
       h1 { margin: 16px 0; font-size: clamp(34px, 10.6vw, 52px); }
@@ -221,7 +269,9 @@
       .split { padding-block: 40px 32px; }
       .lead { font-size: 16px; text-wrap: pretty; }
       .intro .actions { gap: 8px 16px; margin-top: 22px; }
-      .band, .block, .close { padding-block: 40px; }
+      .band, .block { padding-block: 40px; }
+      .closing { padding: 22px 0 18px; }
+      .foot-links a, .foot-legal a { padding: 0 10px 0 0; }
       .model span { font-size: 12px; }
       .model span:nth-child(4) { right: 1%; }
       .heading .seg { width: 100%; }
@@ -229,7 +279,6 @@
       .seg button { padding: 0 12px; }
       .cards, .platforms { grid-template-columns: minmax(0, 1fr); }
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .about { flex-direction: column; gap: 20px; }
       aside { padding: 20px; }
       .command { padding-left: 12px; padding-right: 48px; }
       .command pre { font-size: 13px; }
@@ -239,6 +288,8 @@
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       *, *::before, *::after { transition: none !important; animation: none !important; }
+      .pulses, .pulse-floor, .steps > li::after { display: none; }
+      .cards > div:hover, .button:hover .icon, .textlink:hover .icon { translate: none; }
     }
   </style>
 </head>
@@ -263,7 +314,7 @@
       <ul class="hero-meta"><li>Docker · OrbStack · Apple Container</li><li>VS Code Integration</li><li>Polarion ALM 2410+</li></ul>
     </div>
     <div class="machine">
-      <div class="model"><svg aria-hidden="true" viewBox="0 0 600 510" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid" width="56" height="28" patternUnits="userSpaceOnUse"><path d="M0 0L56 28M0 28L56 0" stroke="currentColor" opacity=".22" stroke-width=".8"/></pattern></defs><path d="M5 360L300 210 595 360 300 510Z" fill="url(#grid)"/><g class="wiring"><circle cx="76.0" cy="364.0" r="6" fill="currentColor" opacity="0.13"/><circle cx="76.0" cy="364.0" r="2" fill="currentColor" opacity="1"/><circle cx="76.0" cy="364.0" r="0.9" fill="var(--ink)" opacity="1"/><circle cx="468.0" cy="406.0" r="6" fill="currentColor" opacity="0.13"/><circle cx="468.0" cy="406.0" r="2" fill="currentColor" opacity="1"/><circle cx="468.0" cy="406.0" r="0.9" fill="var(--ink)" opacity="1"/><circle cx="244.0" cy="462.0" r="6" fill="currentColor" opacity="0.13"/><circle cx="244.0" cy="462.0" r="2" fill="currentColor" opacity="1"/><circle cx="244.0" cy="462.0" r="0.9" fill="var(--ink)" opacity="1"/><circle cx="524.0" cy="336.0" r="6" fill="currentColor" opacity="0.13"/><circle cx="524.0" cy="336.0" r="2" fill="currentColor" opacity="1"/><circle cx="524.0" cy="336.0" r="0.9" fill="var(--ink)" opacity="1"/><circle cx="132.0" cy="322.0" r="6" fill="currentColor" opacity="0.13"/><circle cx="132.0" cy="322.0" r="2" fill="currentColor" opacity="1"/><circle cx="132.0" cy="322.0" r="0.9" fill="var(--ink)" opacity="1"/><path stroke-dasharray="3 6" d="M300 34v220" stroke="currentColor" stroke-width="1" opacity="0.5"/><path stroke-dasharray="3 6" d="M110 129v220" stroke="currentColor" stroke-width="1" opacity="0.5"/><path stroke-dasharray="3 6" d="M490 129v220" stroke="currentColor" stroke-width="1" opacity="0.5"/><path stroke-dasharray="3 6" d="M300 224v220" stroke="currentColor" stroke-width="1" opacity="0.5"/></g><g class="slab slab3" transform="translate(300 315)"><g><path d="M-190 0V22Q-190 28 -181 33L-10 118Q0 123 10 118L181 33Q190 28 190 22V0Z" fill="var(--deep)" stroke="currentColor"/>
+      <div class="model"><svg aria-hidden="true" viewBox="0 0 600 510" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid" width="56" height="28" patternUnits="userSpaceOnUse"><path d="M0 0L56 28M0 28L56 0" stroke="currentColor" opacity=".22" stroke-width=".8"/></pattern></defs><path d="M5 360L300 210 595 360 300 510Z" fill="url(#grid)"/><g class="wiring"><circle cx="76.0" cy="364.0" r="6" fill="currentColor" opacity="0.13"/><circle cx="76.0" cy="364.0" r="2" fill="currentColor" opacity="1"/><circle cx="76.0" cy="364.0" r="0.9" fill="var(--ink)" opacity="1"/><circle cx="468.0" cy="406.0" r="6" fill="currentColor" opacity="0.13"/><circle cx="468.0" cy="406.0" r="2" fill="currentColor" opacity="1"/><circle cx="468.0" cy="406.0" r="0.9" fill="var(--ink)" opacity="1"/><circle cx="244.0" cy="462.0" r="6" fill="currentColor" opacity="0.13"/><circle cx="244.0" cy="462.0" r="2" fill="currentColor" opacity="1"/><circle cx="244.0" cy="462.0" r="0.9" fill="var(--ink)" opacity="1"/><circle cx="524.0" cy="336.0" r="6" fill="currentColor" opacity="0.13"/><circle cx="524.0" cy="336.0" r="2" fill="currentColor" opacity="1"/><circle cx="524.0" cy="336.0" r="0.9" fill="var(--ink)" opacity="1"/><circle cx="132.0" cy="322.0" r="6" fill="currentColor" opacity="0.13"/><circle cx="132.0" cy="322.0" r="2" fill="currentColor" opacity="1"/><circle cx="132.0" cy="322.0" r="0.9" fill="var(--ink)" opacity="1"/><path stroke-dasharray="3 6" d="M300 34v220" stroke="currentColor" stroke-width="1" opacity="0.5"/><path stroke-dasharray="3 6" d="M110 129v220" stroke="currentColor" stroke-width="1" opacity="0.5"/><path stroke-dasharray="3 6" d="M490 129v220" stroke="currentColor" stroke-width="1" opacity="0.5"/><path stroke-dasharray="3 6" d="M300 224v220" stroke="currentColor" stroke-width="1" opacity="0.5"/></g><path class="pulse pulse-floor" d="M5 360L300 210 595 360 300 510Z"/><g class="slab slab3" transform="translate(300 315)"><g><path d="M-190 0V22Q-190 28 -181 33L-10 118Q0 123 10 118L181 33Q190 28 190 22V0Z" fill="var(--deep)" stroke="currentColor"/>
   <path d="M0 120L0 98L190 0V22Q190 28 181 33L10 118Q4 121 0 120Z" fill="var(--raised)" opacity=".55"/>
   <path d="M-182 -8L-11 -94Q0 -99 11 -94L182 -8Q198 0 182 8L11 94Q0 99 -11 94L-182 8Q-198 0 -182 -8Z" fill="var(--surface)" stroke="currentColor" stroke-width="1.6"/>
   <path d="M-182 -8L-11 -94Q0 -99 11 -94L182 -8Q198 0 182 8L11 94Q0 99 -11 94L-182 8Q-198 0 -182 -8Z" fill="url(#grid)"/><circle cx="-165.0" cy="26.0" r="2.4" fill="currentColor" opacity="0.8"/><circle cx="-155.0" cy="31.0" r="2.4" fill="currentColor" opacity="0.8"/><circle cx="-145.0" cy="36.0" r="2.4" fill="currentColor" opacity="0.8"/><path d="M110 52.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M115 49.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M120 47.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M125 44.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M130 42.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M135 39.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M140 37.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M145 34.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M150 32.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M155 29.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M160 27.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M165 24.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><g transform="matrix(1 .5 -1 .5 0 0)"><rect x="-72" y="-72" width="144" height="144" rx="14" fill="var(--section)" stroke="currentColor" stroke-width="2"/><g transform="translate(-48 -48) scale(4)" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2" /> <rect width="20" height="8" x="2" y="14" rx="2" ry="2" /> <line x1="6" x2="6.01" y1="6" y2="6" /> <line x1="6" x2="6.01" y1="18" y2="18" /></g></g></g></g><g class="slab slab2" transform="translate(300 255)"><g><path d="M-190 0V22Q-190 28 -181 33L-10 118Q0 123 10 118L181 33Q190 28 190 22V0Z" fill="var(--deep)" stroke="currentColor"/>
@@ -278,7 +329,7 @@
   <path d="M-182 -8L-11 -94Q0 -99 11 -94L182 -8Q198 0 182 8L11 94Q0 99 -11 94L-182 8Q-198 0 -182 -8Z" fill="url(#grid)"/><circle cx="-165.0" cy="26.0" r="2.4" fill="currentColor" opacity="0.8"/><circle cx="-155.0" cy="31.0" r="2.4" fill="currentColor" opacity="0.8"/><circle cx="-145.0" cy="36.0" r="2.4" fill="currentColor" opacity="0.8"/><path d="M110 52.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M115 49.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M120 47.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M125 44.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M130 42.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M135 39.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M140 37.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M145 34.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M150 32.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M155 29.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M160 27.0v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><path d="M165 24.5v9" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><g transform="matrix(1 .5 -1 .5 0 0)">
    <rect x="-72" y="-72" width="144" height="144" rx="14" fill="var(--section)" stroke="currentColor" stroke-width="2"/>
    <rect x="-62" y="-62" width="124" height="124" rx="9" stroke="currentColor" opacity=".6"/>
-   <text y="19" text-anchor="middle" fill="currentColor" font-family="Geist Mono, monospace" font-weight="700" font-size="118">p</text><path d="M-48 -72v-28M72 -48h28M-48 72v28M-72 -48h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M-36 -72v-28M72 -36h28M-36 72v28M-72 -36h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M-24 -72v-28M72 -24h28M-24 72v28M-72 -24h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M-12 -72v-28M72 -12h28M-12 72v28M-72 -12h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M0 -72v-28M72 0h28M0 72v28M-72 0h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M12 -72v-28M72 12h28M12 72v28M-72 12h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M24 -72v-28M72 24h28M24 72v28M-72 24h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M36 -72v-28M72 36h28M36 72v28M-72 36h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M48 -72v-28M72 48h28M48 72v28M-72 48h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/></g></g></g><g class="wiring"><path d="M442 105l73 -46h44" stroke="currentColor" stroke-width="1.4" opacity="0.68"/><circle cx="442.0" cy="105.0" r="9" fill="currentColor" opacity="0.13"/><circle cx="442.0" cy="105.0" r="3" fill="currentColor" opacity="1"/><circle cx="442.0" cy="105.0" r="1.35" fill="var(--ink)" opacity="1"/><circle cx="559.0" cy="59.0" r="3" fill="currentColor" opacity="0.8"/><path d="M140 180l-70 -33h-44" stroke="currentColor" stroke-width="1.4" opacity="0.68"/><circle cx="140.0" cy="180.0" r="9" fill="currentColor" opacity="0.13"/><circle cx="140.0" cy="180.0" r="3" fill="currentColor" opacity="1"/><circle cx="140.0" cy="180.0" r="1.35" fill="var(--ink)" opacity="1"/><circle cx="26.0" cy="147.0" r="3" fill="currentColor" opacity="0.8"/><path d="M463 264l64 97h44" stroke="currentColor" stroke-width="1.4" opacity="0.68"/><circle cx="463.0" cy="264.0" r="9" fill="currentColor" opacity="0.13"/><circle cx="463.0" cy="264.0" r="3" fill="currentColor" opacity="1"/><circle cx="463.0" cy="264.0" r="1.35" fill="var(--ink)" opacity="1"/><circle cx="571.0" cy="361.0" r="3" fill="currentColor" opacity="0.8"/><path d="M125 320l-54 49h-44" stroke="currentColor" stroke-width="1.4" opacity="0.68"/><circle cx="125.0" cy="320.0" r="9" fill="currentColor" opacity="0.13"/><circle cx="125.0" cy="320.0" r="3" fill="currentColor" opacity="1"/><circle cx="125.0" cy="320.0" r="1.35" fill="var(--ink)" opacity="1"/><circle cx="27.0" cy="369.0" r="3" fill="currentColor" opacity="0.8"/></g></svg><span>Polarion</span><span>Java</span><span>PostgreSQL</span><span>Ubuntu</span></div>
+   <text y="19" text-anchor="middle" fill="currentColor" font-family="Geist Mono, monospace" font-weight="700" font-size="118">p</text><path d="M-48 -72v-28M72 -48h28M-48 72v28M-72 -48h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M-36 -72v-28M72 -36h28M-36 72v28M-72 -36h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M-24 -72v-28M72 -24h28M-24 72v28M-72 -24h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M-12 -72v-28M72 -12h28M-12 72v28M-72 -12h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M0 -72v-28M72 0h28M0 72v28M-72 0h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M12 -72v-28M72 12h28M12 72v28M-72 12h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M24 -72v-28M72 24h28M24 72v28M-72 24h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M36 -72v-28M72 36h28M36 72v28M-72 36h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/><path d="M48 -72v-28M72 48h28M48 72v28M-72 48h-28" stroke="currentColor" stroke-width="2" opacity="0.8"/></g></g></g><g class="wiring"><path d="M442 105l73 -46h44" stroke="currentColor" stroke-width="1.4" opacity="0.68"/><circle cx="442.0" cy="105.0" r="9" fill="currentColor" opacity="0.13"/><circle cx="442.0" cy="105.0" r="3" fill="currentColor" opacity="1"/><circle cx="442.0" cy="105.0" r="1.35" fill="var(--ink)" opacity="1"/><circle cx="559.0" cy="59.0" r="3" fill="currentColor" opacity="0.8"/><path d="M140 180l-70 -33h-44" stroke="currentColor" stroke-width="1.4" opacity="0.68"/><circle cx="140.0" cy="180.0" r="9" fill="currentColor" opacity="0.13"/><circle cx="140.0" cy="180.0" r="3" fill="currentColor" opacity="1"/><circle cx="140.0" cy="180.0" r="1.35" fill="var(--ink)" opacity="1"/><circle cx="26.0" cy="147.0" r="3" fill="currentColor" opacity="0.8"/><path d="M463 264l64 97h44" stroke="currentColor" stroke-width="1.4" opacity="0.68"/><circle cx="463.0" cy="264.0" r="9" fill="currentColor" opacity="0.13"/><circle cx="463.0" cy="264.0" r="3" fill="currentColor" opacity="1"/><circle cx="463.0" cy="264.0" r="1.35" fill="var(--ink)" opacity="1"/><circle cx="571.0" cy="361.0" r="3" fill="currentColor" opacity="0.8"/><path d="M125 320l-54 49h-44" stroke="currentColor" stroke-width="1.4" opacity="0.68"/><circle cx="125.0" cy="320.0" r="9" fill="currentColor" opacity="0.13"/><circle cx="125.0" cy="320.0" r="3" fill="currentColor" opacity="1"/><circle cx="125.0" cy="320.0" r="1.35" fill="var(--ink)" opacity="1"/><circle cx="27.0" cy="369.0" r="3" fill="currentColor" opacity="0.8"/></g><g class="pulses"><path class="pulse" d="M110 345V133"/><path class="pulse pulse-2" d="M300 435V225"/><path class="pulse pulse-3" d="M490 345V133"/></g></svg><span>Polarion</span><span>Java</span><span>PostgreSQL</span><span>Ubuntu</span></div>
       <button type="button" class="button js" id="explode"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg><span>Separate layers</span></button>
     </div>
   </div>
@@ -596,29 +647,32 @@ docker run -d \
     <div><h3>Linux / CI</h3><p>Runs on any Linux host with Docker Engine. Works in CI pipelines for integration testing.</p><span class="tag">headless</span></div>
   </div>
 </section>
-<section class="wrap block ruled about">
-  <img src="images/about-image.webp" alt="Phillip Bösger" width="112" height="112">
-  <div>
-    <h2>Built by Phillip Bösger</h2>
-    <p class="eyebrow">Polarion &amp; AI Freelancer · Bösger Digital</p>
-    <p>8 years of Polarion, from Siemens enterprise to startup. I built polarion-docker because setting up a local Polarion instance was taking half a day — and I needed to do it every time I started with a new client or version. Now it's two commands.</p>
-    <div class="actions"><a class="textlink" href="https://polarion.boesger.com">Polarion Blog<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a><a class="textlink" href="https://linkedin.com/in/phillip-boesger-90691215a">LinkedIn<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a><a class="textlink" href="https://github.com/phillipboesger">GitHub<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a><a class="textlink" href="https://github.com/phillipboesger/polarion-mcp">Also: polarion-mcp<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></div>
+<section class="closing">
+  <div class="wrap closing-grid">
+    <div class="about">
+      <img src="images/about-image.webp" alt="Phillip Bösger" width="64" height="64">
+      <div>
+        <h2>Built by Phillip Bösger</h2>
+        <p class="eyebrow">Polarion &amp; AI Freelancer · Bösger Digital</p>
+      </div>
+      <p>8 years of Polarion, from Siemens enterprise to startup. I built polarion-docker because setting up a local Polarion instance was taking half a day — and I needed to do it every time I started with a new client or version. Now it's two commands.</p>
+      <div class="actions"><a class="textlink" href="https://linkedin.com/in/phillip-boesger-90691215a">LinkedIn<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a><a class="textlink" href="https://github.com/phillipboesger">GitHub<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a><a class="textlink" href="https://github.com/phillipboesger/polarion-mcp">Also: polarion-mcp<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></div>
+    </div>
+    <div class="cta">
+      <h2>Ready to stop fighting Polarion setup?</h2>
+      <p class="section-sub">Open-source, self-hosted, and running in minutes. Your ZIP, your machine, your data.</p>
+      <div class="actions"><a class="button primary" href="https://github.com/phillipboesger/polarion-docker"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Star on GitHub</a><a class="button" href="https://polarion.boesger.com">Read the Blog<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></div>
+      <p class="ai">Developing with AI? <a class="textlink" href="https://polarion-mcp.boesger.com/">Explore Polarion MCP<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></p>
+    </div>
   </div>
 </section>
-<section class="wrap block ruled">
-  <h2>Ready to stop fighting Polarion setup?</h2>
-  <p class="section-sub">Open-source, self-hosted, and running in minutes. Your ZIP, your machine, your data.</p>
-  <div class="actions"><a class="button primary" href="https://github.com/phillipboesger/polarion-docker"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Star on GitHub</a><a class="button" href="https://polarion.boesger.com">Read the Blog<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></div>
-</section>
-<section class="wrap close"><h2>Developing with AI?</h2><a class="textlink" href="https://polarion-mcp.boesger.com/">Explore Polarion MCP<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></section>
 </main>
 <footer>
-  <div class="wrap foot-main">
+  <div class="wrap foot-row">
     <a class="foot-logo" href="https://boesger.com"><img src="images/boesger-digital-logo-on-dark.svg" alt="Bösger Digital" width="94" height="32"></a>
-    <div class="foot-links"><a href="https://boesger.com/">Home</a><a href="https://boesger.com/profile">Profile</a><a href="https://boesger.com/work">Projects</a><a href="https://polarion.boesger.com">Blog</a><a href="https://github.com/phillipboesger/polarion-docker">GitHub</a><a href="https://linkedin.com/in/phillip-boesger-90691215a">LinkedIn</a><a href="https://polarion-mcp.boesger.com/">Polarion MCP</a></div>
-  </div>
-  <div class="foot-legal">
-    <div class="wrap"><p>© 2026 Phillip Bösger · Bösger Digital</p><div><a href="https://boesger.com/imprint.html">Impressum</a><a href="https://boesger.com/privacy.html">Datenschutz / Privacy</a></div></div>
+    <div class="foot-links"><a href="https://boesger.com/">Home</a><a href="https://boesger.com/profile">Profile</a><a href="https://boesger.com/work">Projects</a></div>
+    <p>© 2026 Phillip Bösger · Bösger Digital</p>
+    <div class="foot-legal"><a href="https://boesger.com/imprint.html">Impressum</a><a href="https://boesger.com/privacy.html">Datenschutz / Privacy</a></div>
   </div>
 </footer>
 <script>
@@ -719,6 +773,7 @@ docker run -d \
 })();
 </script>
 <script src="demo.js?v=20261016a"></script>
-<script src="viz.js?v=20261218a"></script>
+<script src="viz.js?v=20261218b"></script>
+<script src="motion.js?v=20261218b"></script>
 </body>
 </html>

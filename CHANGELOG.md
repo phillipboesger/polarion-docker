@@ -20,6 +20,7 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ### Changed
 
+- Project site: the hero stack floats with light pulses, steps and sections animate on scroll, and the four closing blocks are one compact band with a one-row footer.
 - The website (`docs/index.html`) has a new design: an isometric layer view, a Docker / OrbStack /
   Apple Container switch and the header and footer shared with the sister sites. Commands and claims
   on the page were corrected against the repository: Ubuntu 24.04 base image,
