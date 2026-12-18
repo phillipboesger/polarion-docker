@@ -47,7 +47,6 @@
       font-family: var(--font);
       font-size: 16px;
       line-height: 1.6;
-      overflow-x: hidden;
     }
 
     /* ─── CANVAS BACKGROUND ─── */
@@ -298,6 +297,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      line-height: 1.8;
     }
 
     .copy-btn {
@@ -945,7 +945,12 @@
       .how-steps::before { display: none; }
       .about-inner { flex-direction: column; text-align: center; }
       .about-links { justify-content: center; }
-      footer { flex-direction: column; text-align: center; }
+      footer { flex-direction: column; text-align: center; padding-inline: 24px; }
+      .footer-links, .hero-meta { flex-wrap: wrap; justify-content: center; }
+      .features-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+      .install-cmd { min-width: 0; }
+      .hero-install { flex-wrap: wrap; }
+      .hero-install .install-cmd { flex-basis: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
     }
   
 /* ─── VISUAL EXPLAINER ─── */
@@ -1146,9 +1151,10 @@ html { scroll-padding-top: 90px; }
   </div>
 
   <div class="hero-install">
-    <span class="install-label">$ run</span>
-    <span class="install-cmd">docker run -d --name polarion ghcr.io/phillipboesger/polarion-docker:latest</span>
-    <button class="copy-btn" onclick="navigator.clipboard.writeText('docker run -d --name polarion ghcr.io/phillipboesger/polarion-docker:latest');this.textContent='✓';setTimeout(()=>this.textContent='Copy',1500)">Copy</button>
+    <span class="install-label">$ build</span>
+    <span class="install-cmd">git clone https://github.com/phillipboesger/polarion-docker<br>cd polarion-docker<br>cp ~/Downloads/PolarionALM_*.zip data/<br>docker build --platform linux/amd64 -t polarion:local .</span>
+    <button class="copy-btn" onclick="navigator.clipboard.writeText('git clone https://github.com/phillipboesger/polarion-docker\ncd polarion-docker\ncp ~/Downloads/PolarionALM_*.zip data/\ndocker build --platform linux/amd64 -t polarion:local .');this.textContent='✓';setTimeout(()=>this.textContent='Copy',1500)">Copy</button>
+    <a href="#setup" style="color:var(--accent);white-space:nowrap">Full steps</a>
   </div>
 
   <div class="hero-scroll">
@@ -1497,6 +1503,7 @@ html { scroll-padding-top: 90px; }
         <button class="code-copy" onclick="copyCode('docker')">Copy</button>
         <pre id="code-docker"><span style="color:#6b7280"># Clone and drop in your Polarion ZIP</span>
 <span style="color:#86efac">git clone</span> <span style="color:#fde68a">https://github.com/phillipboesger/polarion-docker</span>
+<span style="color:#86efac">cd</span> polarion-docker
 <span style="color:#86efac">cp</span> ~/Downloads/PolarionALM_*.zip <span style="color:#f9a8d4">data/</span>
 
 <span style="color:#6b7280"># Build</span>

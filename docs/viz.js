@@ -104,7 +104,7 @@
     var T = 11;
     return stage(canvas, function () { return {}; }, function (ctx, w, h, t, dt, s, still) {
       var u = still ? 9 : (t % T);
-      var cw = Math.min(w * 0.46, 300), ch = h * 0.74, cx = w * 0.12, cy = h * 0.14;
+      var cw = Math.min(w * (w < 400 ? 0.38 : 0.46), 300), ch = h * 0.74, cx = w * (w < 400 ? 0.04 : 0.12), cy = h * 0.14;
       ctx.strokeStyle = rgba(C.ice, 0.7); ctx.lineWidth = 2;
       roundRect(ctx, cx, cy, cw, ch, 12); ctx.stroke();
       ctx.font = MONO; ctx.textAlign = "left"; ctx.fillStyle = "rgba(255,255,255,0.7)";
@@ -122,7 +122,7 @@
         ctx.fillText(names[i][0].toUpperCase(), cx + 26, y + (lh - 6) / 2 + 4);
       }
       var up = clamp((u - 7.2) / 1.2, 0, 1);
-      var px = cx + cw + 40, pw = Math.max(110, w - px - 14);
+      var px = cx + cw + (w < 400 ? 12 : 40), pw = Math.max(110, w - px - 14);
       for (var k = 0; k < 3; k++) {
         var yy = cy + 24 + k * (ch / 3), on = clamp(up * 3 - k, 0, 1);
         ctx.strokeStyle = rgba(ports[k][2], 0.2 + on * 0.6); ctx.lineWidth = 1.4;
