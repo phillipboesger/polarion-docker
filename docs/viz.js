@@ -73,33 +73,9 @@
     return m * m * m * p0 + 3 * m * m * u * p1 + 3 * m * u * u * p2 + u * u * u * p3;
   }
   var q = function (id) { return document.getElementById(id); };
-  /* Hero: small containers drift across the field; one of them is always being assembled. */
-  function heroDocker(canvas) {
-    var R = rng(9);
-    var layers = [C.cyan, C.blue, C.mint, C.warm, C.coral];
-    function mk(w, h) {
-      var arr = [];
-      for (var i = 0; i < 16; i++) arr.push({ x: R() * w, y: h * (0.08 + R() * 0.84), s: 0.5 + R() * 0.7, v: 6 + R() * 14, k: 2 + Math.floor(R() * 3), c: Math.floor(R() * 5), ph: R() * TAU });
-      return arr;
-    }
-    return stage(canvas, function (w, h, old) { return { items: mk(w, h) }; }, function (ctx, w, h, t, dt, st, still) {
-      st.items.forEach(function (it) {
-        if (!still) { it.x += it.v * dt; if (it.x > w + 60) { it.x = -60; it.y = h * (0.08 + R() * 0.84); } }
-        var bw = 46 * it.s, bh = 30 * it.s, bob = still ? 0 : Math.sin(t * 0.8 + it.ph) * 3;
-        var x = it.x, y = it.y + bob;
-        ctx.fillStyle = "rgba(11,42,76,0.55)"; ctx.strokeStyle = rgba(C.ice, 0.28); ctx.lineWidth = 1;
-        roundRect(ctx, x, y, bw, bh, 5); ctx.fill(); ctx.stroke();
-        for (var l = 0; l < it.k; l++) {
-          ctx.fillStyle = rgba(layers[(it.c + l) % 5], 0.55);
-          ctx.fillRect(x + 5, y + 5 + l * ((bh - 10) / it.k), bw - 10, (bh - 10) / it.k - 2);
-        }
-      });
-    });
-  }
-
   /* Block: image layers drop into a container, then the services come up. */
   function buildDocker(canvas) {
-    var names = [["AlmaLinux", C.blue], ["PostgreSQL + SVN", C.mint], ["Java 21", C.warm], ["Polarion", C.cyan]];
+    var names = [["Ubuntu 24.04", C.blue], ["PostgreSQL + SVN", C.mint], ["Java 21", C.warm], ["Polarion", C.cyan]];
     var ports = [["Polarion", ":80", C.cyan], ["Mailpit", ":8025", C.warm], ["Debugger", ":5005", C.coral]];
     var T = 11;
     return stage(canvas, function () { return {}; }, function (ctx, w, h, t, dt, s, still) {
@@ -119,7 +95,7 @@
         roundRect(ctx, cx + 12, y, cw - 24, lh - 6, 8); ctx.fill();
         ctx.strokeStyle = rgba(names[i][1], 0.95); ctx.lineWidth = 1.4; ctx.stroke();
         ctx.fillStyle = "#fff"; ctx.textAlign = "left";
-        ctx.fillText(names[i][0].toUpperCase(), cx + 26, y + (lh - 6) / 2 + 4);
+        ctx.fillText(names[i][0].toUpperCase(), cx + 20, y + (lh - 6) / 2 + 4, cw - 40);
       }
       var up = clamp((u - 7.2) / 1.2, 0, 1);
       var px = cx + cw + (w < 400 ? 12 : 40), pw = Math.max(110, w - px - 14);
@@ -142,6 +118,5 @@
       }
     });
   }
-  if (q("viz-hero")) heroDocker(q("viz-hero"));
   if (q("viz-flow")) buildDocker(q("viz-flow"));
 })();

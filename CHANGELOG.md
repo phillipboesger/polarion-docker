@@ -20,6 +20,11 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ### Changed
 
+- The website (`docs/index.html`) has a new design: an isometric layer view, a Docker / OrbStack /
+  Apple Container switch and the header and footer shared with the sister sites. Commands and claims
+  on the page were corrected against the repository: Ubuntu 24.04 base image,
+  `bash scripts/polarionctl.sh`, the real VS Code task and launch configuration names, and plugin
+  redeploy restarting the Polarion service.
 - The README is now a short landing page (quick start, features, architecture diagram, essential
   settings). The reference material moved to `docs/installation.md`, `docs/configuration.md`,
   `docs/development.md` and `docs/versions.md`. Stale statements were corrected along the way
