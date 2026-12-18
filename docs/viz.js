@@ -60,6 +60,7 @@
         visible = es[0].isIntersecting;
         cancelAnimationFrame(raf);
         last = 0;
+        if (visible) t0 = 0; // the build starts over each time it scrolls into view
         if (visible && !reduce) raf = requestAnimationFrame(function (n) { frame(n, false); });
       }).observe(canvas);
     } else {
