@@ -1,7 +1,7 @@
 #!/bin/bash
 
 echo "Preparing Apache before Polarion start..."
-service apache2 restart || { rm -f /var/run/apache2/apache2.pid; service apache2 start || true; }
+service apache2 restart || { pgrep -x apache2 >/dev/null || rm -f /var/run/apache2/apache2.pid; service apache2 start || true; }
 
 get_http_code() {
 	local host="$1"

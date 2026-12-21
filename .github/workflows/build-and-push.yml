@@ -16,6 +16,8 @@ on:
       - "polarion_starter.sh"
       - "polarion-versions.conf"
       - "scripts/image/**"
+      - "scripts/download_polarion_zip.py"
+      - ".github/workflows/build-and-push.yml"
   workflow_dispatch:
     inputs:
       versions:
@@ -90,6 +92,11 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Install the Google Drive client
+        run: |
+          python3 -m venv "$RUNNER_TEMP/drive"
+          "$RUNNER_TEMP/drive/bin/pip" install --quiet -r scripts/ci/requirements.txt
+
       - name: Download the installer from Google Drive
         id: installer
         env:
@@ -97,8 +104,6 @@ jobs:
           GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
           VERSION: ${{ matrix.version }}
         run: |
-          python3 -m venv "$RUNNER_TEMP/drive"
-          "$RUNNER_TEMP/drive/bin/pip" install --quiet google-api-python-client google-auth
           "$RUNNER_TEMP/drive/bin/python" scripts/download_polarion_zip.py
           # e.g. v2512-260728-d0450b0, UTC so it does not depend on the runner's timezone
           echo "build_id=v$VERSION-$(date -u +%y%m%d)-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
@@ -189,6 +194,11 @@ jobs:
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
         run: |
+          # "Re-run jobs" builds the old commit again and would put it over a newer image.
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
+            echo "::error::main has moved on since this run. Start a new run instead of re-running this one."
+            exit 1
+          fi
           while read -r tag; do docker push --quiet "$tag"; done <<<"$TAGS"
 
       - name: Summary

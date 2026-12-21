@@ -5,6 +5,10 @@ services:
       dockerfile: Dockerfile
       platforms:
         - linux/amd64  # Force x86_64 architecture for Rosetta compatibility
+      args:
+        # Which ZIP in data/ to install, e.g. PolarionALM_2506.zip. It also selects the JDK.
+        POLARION_ZIP: ${POLARION_ZIP:-}
+        JDK_MAJOR_VERSION: ${JDK_MAJOR_VERSION:-}
     platform: linux/amd64  # Important for Apple Silicon Macs
     container_name: polarion
     mem_limit: 4g

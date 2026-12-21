@@ -82,8 +82,8 @@ def main() -> None:
     entry, patch = picked
 
     sha256 = _download(service, entry["id"], "data/polarion-linux.zip")
-    if sha256 != entry.get("sha256Checksum", sha256):
-        sys.exit(f"Checksum mismatch after downloading {entry['name']}")
+    if sha256 != entry.get("sha256Checksum"):
+        sys.exit(f"{entry['name']}: SHA-256 {sha256}, Drive says {entry.get('sha256Checksum')}")
     print(f"Downloaded {entry['name']} (SHA-256 {sha256}) to data/polarion-linux.zip")
 
     # Used for the image labels and the patch tag. Every value matched a strict pattern above.

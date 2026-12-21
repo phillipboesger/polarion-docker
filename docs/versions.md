@@ -67,6 +67,8 @@ docker build --platform linux/amd64 \
   -t polarion:2506 .
 ```
 
+With Compose: `POLARION_ZIP=PolarionALM_2506.2611_linux.zip docker compose -f docker-compose.dev.yml build`.
+
 `--build-arg JDK_MAJOR_VERSION=17` overrides the JDK. If you leave out `POLARION_ZIP` and the only ZIP in `data/` needs another JDK than the newest version, the build stops and tells you which argument to add.
 
 ## How images are built
