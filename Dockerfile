@@ -69,20 +69,13 @@ ENV LC_ALL=en_US.UTF-8
 # Setup working directory
 WORKDIR /polarion_root
 
-# Download and install the latest OpenJDK (Temurin) GA release for JDK_MAJOR_VERSION
-# Resolve the correct archive for the image architecture (x86_64 vs aarch64) via the Adoptium API
-RUN set -eux; \
-  arch="$(uname -m)"; \
-  case "$arch" in \
-  x86_64|amd64) jdk_arch="x64" ;; \
-  aarch64|arm64) jdk_arch="aarch64" ;; \
-  *) echo "Unsupported architecture: $arch"; exit 1 ;; \
-  esac; \
-  wget --progress=dot:giga -O jdk.tar.gz \
-  "https://api.adoptium.net/v3/binary/latest/${JDK_MAJOR_VERSION}/ga/linux/${jdk_arch}/jdk/hotspot/normal/eclipse"; \
-  mkdir -p /usr/lib/jvm; \
-  tar -zxf jdk.tar.gz -C /usr/lib/jvm; \
-  rm jdk.tar.gz
+# Download and install the latest OpenJDK (Temurin) GA release for JDK_MAJOR_VERSION.
+# Resolve the correct archive for the image architecture (x86_64 vs aarch64) via the Adoptium
+# API. The download's SHA-256 checksum is verified against the API's checksum before the
+# archive is extracted (scripts/image/install-jdk.sh), so a corrupted or tampered download
+# fails the build instead of shipping a broken JDK.
+COPY scripts/image/ /tmp/image-scripts/
+RUN sed -i 's/\r//' /tmp/image-scripts/*.sh && JDK_MAJOR_VERSION="${JDK_MAJOR_VERSION}" bash /tmp/image-scripts/install-jdk.sh
 
 # Configure Java alternatives for JDK 21.
 # Same deterministic-resolution reasoning as the postgres symlink above: only one JDK is
@@ -115,26 +108,12 @@ RUN echo "JAVA_HOME and JDK_HOME have been successfully set to:" && \
 
 # Install the Mailpit binary for the built-in mail catcher.
 # It runs by default at runtime (entrypoint.d/60-mailpit.sh); disable with MAILPIT_EMBEDDED=false.
-# With MAILPIT_VERSION=latest the build resolves the newest release via GitHub's
-# "releases/latest/download" redirect; a pinned vX.Y.Z uses the exact release asset.
-RUN set -eux; \
-  arch="$(uname -m)"; \
-  if [ "$arch" = "x86_64" ] || [ "$arch" = "amd64" ]; then \
-  mp_arch="amd64"; \
-  elif [ "$arch" = "aarch64" ] || [ "$arch" = "arm64" ]; then \
-  mp_arch="arm64"; \
-  else \
-  echo "Unsupported architecture for Mailpit: $arch"; exit 1; \
-  fi; \
-  if [ "$MAILPIT_VERSION" = "latest" ]; then \
-  mp_url="https://github.com/axllent/mailpit/releases/latest/download/mailpit-linux-${mp_arch}.tar.gz"; \
-  else \
-  mp_url="https://github.com/axllent/mailpit/releases/download/${MAILPIT_VERSION}/mailpit-linux-${mp_arch}.tar.gz"; \
-  fi; \
-  wget --progress=dot:giga -O /tmp/mailpit.tar.gz "$mp_url"; \
-  tar -xzf /tmp/mailpit.tar.gz -C /usr/local/bin mailpit; \
-  rm -f /tmp/mailpit.tar.gz; \
-  test -x /usr/local/bin/mailpit
+# With MAILPIT_VERSION=latest the build resolves the newest release via the GitHub API; a
+# pinned vX.Y.Z uses the exact release. The archive's sha256 digest is verified against the
+# release's own digest before extraction (scripts/image/install-mailpit.sh). The github_token
+# secret is only used for the api.github.com request (rate limit), never for the asset
+# download; without it the build still works, just with the anonymous rate limit.
+RUN --mount=type=secret,id=github_token MAILPIT_VERSION="${MAILPIT_VERSION}" bash /tmp/image-scripts/install-mailpit.sh
 
 # Copy install.expect to Polarion directory and make both scripts executable
 COPY --chmod=755 --chown=0:0 install.expect ./

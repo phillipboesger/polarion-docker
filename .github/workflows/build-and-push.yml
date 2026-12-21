@@ -165,6 +165,10 @@ jobs:
           tags: polarion:test
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # Optional GitHub API rate-limit relief for the Mailpit install step;
+          # the build works without it (see scripts/image/install-mailpit.sh).
+          secrets: |
+            github_token=${{ github.token }}
 
       - name: Verify SMTP mail configuration in image
         run: |
@@ -563,6 +567,10 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # Optional GitHub API rate-limit relief for the Mailpit install step;
+          # the build works without it (see scripts/image/install-mailpit.sh).
+          secrets: |
+            github_token=${{ github.token }}
 
       - name: Generate artifact summary
         run: |

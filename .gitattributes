@@ -8,6 +8,11 @@ Dockerfile     text eol=lf
 Dockerfile.*   text eol=lf
 entrypoint.d/* text eol=lf
 scripts/*      text eol=lf
+# Explicit rules for the build-time image scripts and their tests: the generic
+# scripts/* pattern above does not reach nested directories, and only *.sh
+# covers them otherwise.
+scripts/image/*  text eol=lf
+scripts/tests/*  text eol=lf
 config/*       text eol=lf
 install.expect text eol=lf
 .env           text eol=lf
