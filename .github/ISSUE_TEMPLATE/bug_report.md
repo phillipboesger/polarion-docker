@@ -17,11 +17,10 @@ saves a full round trip.
      The image is linux/amd64 (docker-compose.yml `platform:`), so Apple silicon
      runs it under emulation and behaves differently. -->
 
-## Polarion version / branch
+## Polarion version
 
-<!-- Which branch did you build from (main, v2410, v2506, v2512, v2606, v2612), or which
-     published image tag are you running? For a local build, also name the
-     PolarionALM_*.zip in data/. -->
+<!-- Which image tag are you running (v2606, latest, ...)? For a local build, name the
+     PolarionALM_*.zip in data/ and the commit you built from. -->
 
 ## Runtime
 

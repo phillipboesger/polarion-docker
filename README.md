@@ -115,17 +115,17 @@ Only the SVN repository (`/opt/polarion/data/svn`) and the extensions (`/opt/pol
 
 ## Image tags and versions
 
-Each Polarion version has its own branch. `main` always builds the newest installer and is published as `latest`.
+All versions are built from `main`. The image tag selects the Polarion version, `latest` is the newest one.
 
-| Polarion | Branch and image tag |
+| Polarion | Image tag |
 | :--- | :--- |
-| 2612 | `v2612` |
+| 2612 | `v2612`, `latest` |
 | 2606 | `v2606` |
 | 2512 | `v2512` |
 | 2506 | `v2506` |
 | 2410 | `v2410` |
 
-Pre-built images live at `ghcr.io/phillipboesger/polarion-docker`; they contain licensed Siemens software and are private to the maintainer, so build your own from your installer ZIP. Tags, labels and the end-of-life policy are described in [versions](./docs/versions.md).
+Pre-built images live at `ghcr.io/phillipboesger/polarion-docker`; they contain licensed Siemens software and are private to the maintainer, so build your own from your installer ZIP. Patch tags, labels and the end-of-life policy are described in [versions](./docs/versions.md).
 
 ## Documentation
 
@@ -136,7 +136,7 @@ Pre-built images live at `ghcr.io/phillipboesger/polarion-docker`; they contain 
 | [Development](./docs/development.md) | Debugging, mail, shell aliases, shutdown, CI tests |
 | [Plugin development](./PLUGIN-DEVELOPMENT.md) | Redeploy and hot code replace from VS Code |
 | [Apple `container`](./docs/apple-container.md) | Quickstart for Apple silicon |
-| [Versions](./docs/versions.md) | Branches, image tags, supported releases |
+| [Versions](./docs/versions.md) | Image tags, supported releases, how images are built |
 | [FAQ](./docs/FAQ.md) | Common problems and their fixes |
 | [Changelog](./CHANGELOG.md) | What changed, release by release |
 
