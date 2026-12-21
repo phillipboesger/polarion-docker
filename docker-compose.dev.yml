@@ -46,6 +46,9 @@ services:
       # the bind mount below alone fails on Docker Desktop (macOS/Windows), which serves
       # /etc/localtime from its Linux VM (UTC). The mount stays as the fallback elsewhere.
       - TZ
+      # The built-in Mailpit catcher runs by default and captures Polarion's outgoing
+      # notification mail (open http://localhost:8025). SMTP_HOST/SMTP_PORT route mail to a real
+      # server instead, MAILPIT_EMBEDDED=false disables the catcher.
       # Outbound HTTP hosts Polarion scripts may call (scripting.httpClient.allowedHosts).
       # Bare pass-through, like TZ: set on the host shell to widen the http://localhost default.
       - SCRIPTING_ALLOWED_HOSTS

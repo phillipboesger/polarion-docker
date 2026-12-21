@@ -203,12 +203,18 @@ The checked-in Compose files cap the Polarion container at `4g` RAM and default 
 
 Only the SVN repository (`/opt/polarion/data/svn`) and the extensions (`/opt/polarion/polarion/extensions`) live in named volumes and survive `docker rm`. By default `scripts/polarionctl.sh`, the VS Code tasks and the examples above use `polarion_repo` and `polarion_extensions` for every Polarion version. The Compose files use the same two named volumes, and `POLARION_DATA_VOLUME` / `POLARION_EXTENSIONS_VOLUME` select other names for them (`docker compose down -v` deletes them). To keep versions apart, pick your own names, e.g. `POLARION_DATA_VOLUME=polarion_repo_v2506 POLARION_EXTENSIONS_VOLUME=polarion_extensions_v2506 bash scripts/polarionctl.sh start`, or different `-v` names with `docker run`.
 
-Compose files from before this change had no volumes, so their data lives only inside the container. Copy it out **before** you run `docker compose up` with the new files, then restore it into the volumes:
+Compose files from before this change had no volumes, so their data lives only inside the container. `docker compose up` with the new files recreates the container and **that data is gone**. Move it into the volumes first (the archives keep the file owners, and stay as a backup):
 
 ```bash
-docker cp polarion:/opt/polarion/data/svn ./svn-backup
-docker cp polarion:/opt/polarion/polarion/extensions ./extensions-backup
+docker compose stop
+docker cp polarion:/opt/polarion/data/svn - > svn.tar
+docker cp polarion:/opt/polarion/polarion/extensions - > extensions.tar
+docker run --rm -v polarion_repo:/svn -v "$PWD:/backup" ubuntu:24.04 tar -x --numeric-owner -C / -f /backup/svn.tar
+docker run --rm -v polarion_extensions:/extensions -v "$PWD:/backup" ubuntu:24.04 tar -x --numeric-owner -C / -f /backup/extensions.tar
+docker compose up -d
 ```
+
+If `polarion_repo` already exists because you also use `scripts/polarionctl.sh`, choose other volume names here and set `POLARION_DATA_VOLUME` / `POLARION_EXTENSIONS_VOLUME` to them, otherwise the two repositories get mixed.
 
 When versions share the volumes, keep in mind that extensions are built for one Polarion version (2606 needs Jakarta builds), so the shared extensions volume must hold builds that fit the version you start. The container records its Polarion version in the SVN volume and logs a note when the volume was last used by a different version.
 
