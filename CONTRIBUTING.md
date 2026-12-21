@@ -18,6 +18,6 @@ shellcheck --shell=bash --exclude=SC1091,SC2039 -S error entrypoint.d/*.sh $(git
 bash scripts/tests/<job>/<nn>-<name>.sh
 ```
 
-[`pr-checks.yml`](.github/workflows/pr-checks.yml) runs all of them on your pull request. The test with a real Polarion only runs in this repository, because it needs the maintainer's installer. If you have your own ZIP, build the image and say in the pull request which version you tried.
+Your pull request runs the same checks. The tests in `scripts/tests/image/` and the installation test of the base image only run in this repository, because they need the maintainer's installer. If you have your own ZIP, build the image and say in the pull request which version you tried.
 
 How the image works is described in [development](docs/development.md) and [configuration](docs/configuration.md).
