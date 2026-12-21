@@ -77,6 +77,8 @@ With Compose: `POLARION_ZIP=PolarionALM_2506.2611_linux.zip docker compose -f do
 
 For every version the newest installer in the maintainer's private storage is used: the highest Siemens patch wins.
 
+The base image without Polarion comes from [`base-image.yml`](../.github/workflows/base-image.yml), one image per JDK (`17`, `21`). That workflow has no access to the installers and checks every layer for Polarion files before it publishes.
+
 To add a Polarion version, add its line at the top of `polarion-versions.conf` and update the table above. To retire one, change `supported` to `archived`.
 
 ## Coming from the version branches

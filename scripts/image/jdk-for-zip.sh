@@ -26,7 +26,7 @@ fi
 
 installed="$(sed -nE 's/^JAVA_VERSION="([0-9]+).*$/\1/p' "${JAVA_HOME:-/usr/lib/jvm/current}/release")"
 if [ "$installed" != "$jdk" ]; then
-  echo "ERROR: Polarion ${version} needs JDK ${jdk}, but this build installed JDK ${installed}." >&2
-  echo "Build again with --build-arg POLARION_ZIP=${zip} (picks the JDK) or --build-arg JDK_MAJOR_VERSION=${jdk}." >&2
+  echo "ERROR: Polarion ${version} needs JDK ${jdk}, but this image has JDK ${installed}." >&2
+  echo "Base image: use the tag ${jdk}. Own build: add --build-arg POLARION_ZIP=${zip} (picks the JDK) or --build-arg JDK_MAJOR_VERSION=${jdk}." >&2
   exit 1
 fi

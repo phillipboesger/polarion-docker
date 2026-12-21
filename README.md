@@ -53,8 +53,18 @@ Then open **http://localhost/polarion/** (Apple `container`: port `8080`) and lo
 | `bash scripts/polarionctl.sh logs` | Follow the Polarion log |
 | `bash scripts/polarionctl.sh errors` | Follow errors and exceptions only |
 | `bash scripts/polarionctl.sh stop` | Shut down cleanly and remove the container (volumes stay) |
+| `bash scripts/polarionctl.sh backup` | Save repository and extensions to a file, also while Polarion runs |
+| `bash scripts/polarionctl.sh upgrade polarion:2612` | Back up, then start your data with another version |
 
-Prefer plain `docker run`, Docker Compose, Podman or a pre-built image? See the [installation guide](./docs/installation.md).
+**No build, no clone:** the public base image contains everything except Polarion and installs your ZIP at the first start.
+
+```bash
+docker run -d --name polarion --platform linux/amd64 --memory 4g --stop-timeout 120 -p 80:80 \
+  -v "$PWD/data:/installer:ro" -v polarion_repo:/data/svn -v polarion_extensions:/data/extensions \
+  ghcr.io/phillipboesger/polarion-docker-base:21
+```
+
+Use the tag `17` for Polarion 2410 and 2506. Docker Compose, Podman and all options are in the [installation guide](./docs/installation.md).
 
 ## Features
 
@@ -125,13 +135,13 @@ All versions are built from `main`. The image tag selects the Polarion version, 
 | 2506 | `v2506` |
 | 2410 | `v2410` |
 
-Pre-built images live at `ghcr.io/phillipboesger/polarion-docker`; they contain licensed Siemens software and are private to the maintainer, so build your own from your installer ZIP. Patch tags, labels and the end-of-life policy are described in [versions](./docs/versions.md).
+Pre-built images live at `ghcr.io/phillipboesger/polarion-docker`; they contain licensed Siemens software and are private to the maintainer, so build your own from your installer ZIP or use the [base image](./docs/installation.md#option-b-base-image-no-build). Patch tags, labels and the end-of-life policy are described in [versions](./docs/versions.md).
 
 ## Documentation
 
 | Guide | Contents |
 | :--- | :--- |
-| [Installation](./docs/installation.md) | Docker, Podman, Apple `container`, Compose, pre-built images |
+| [Installation](./docs/installation.md) | Docker, Podman, Apple `container`, Compose, base image, backup and upgrade |
 | [Configuration](./docs/configuration.md) | Variables, profiles, properties, scripting, Copilot, SVN, sizing |
 | [Development](./docs/development.md) | Debugging, mail, shell aliases, shutdown, CI tests |
 | [Plugin development](./PLUGIN-DEVELOPMENT.md) | Redeploy and hot code replace from VS Code |

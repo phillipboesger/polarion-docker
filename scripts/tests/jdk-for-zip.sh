@@ -25,5 +25,5 @@ bash scripts/image/jdk-for-zip.sh --check /data/PolarionALM_2612.zip
 if out="$(bash scripts/image/jdk-for-zip.sh --check /data/PolarionALM_2506.zip 2>&1)"; then
   echo "FAIL: JDK 21 accepted for 2506"; exit 1
 fi
-grep -q 'Polarion 2506 needs JDK 17, but this build installed JDK 21' <<<"$out" || { echo "FAIL: $out"; exit 1; }
+grep -q 'Polarion 2506 needs JDK 17, but this image has JDK 21' <<<"$out" || { echo "FAIL: $out"; exit 1; }
 echo "OK: a wrong JDK stops the build"

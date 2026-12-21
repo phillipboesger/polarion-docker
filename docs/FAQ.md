@@ -34,7 +34,9 @@ both `docker build` and `docker run`.
 
 The pre-built images contain licensed Siemens software and are private to the
 maintainer, so the registry denies public pulls. Build your own from your installer
-ZIP ([Option A](./installation.md#option-a-local-build-recommended)).
+ZIP ([Option A](./installation.md#option-a-local-build-recommended)), or use the public
+base image, which installs your ZIP at its first start
+([Option B](./installation.md#option-b-base-image-no-build)).
 
 ### Which tag do I use?
 
@@ -110,6 +112,9 @@ it answers once Polarion is up ([External SVN Endpoints](./configuration.md#exte
 Only the `svn` and `extensions` volumes. The PostgreSQL index data and
 `/opt/polarion/etc` do not, which is why `polarion.properties` is re-applied
 on every start.
+
+`bash scripts/polarionctl.sh backup` saves both volumes to one file, see
+[Backup, restore and upgrade](./installation.md#backup-restore-and-upgrade).
 
 ### How do I stop the container without damage?
 

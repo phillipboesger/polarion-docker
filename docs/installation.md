@@ -2,13 +2,15 @@
 
 # Installation
 
-Every way to build and run the image: Docker, Podman, Apple `container`, Compose and the pre-built images.
+Every way to build and run the image: Docker, Podman, Apple `container`, Compose, the base image and the pre-built images.
 
 - [Runtime Support](#runtime-support)
 - [Option A: Local Build (Recommended)](#option-a-local-build-recommended)
-- [Option B: Pre-built Images](#option-b-pre-built-images)
+- [Option B: Base image, no build](#option-b-base-image-no-build)
+- [Option C: Pre-built Images](#option-c-pre-built-images)
 - [Via Docker Compose](#via-docker-compose)
 - [Data volumes](#data-volumes)
+- [Backup, restore and upgrade](#backup-restore-and-upgrade)
 - [Platform Support](#platform-support)
 
 ## Runtime Support
@@ -19,7 +21,7 @@ Every way to build and run the image: Docker, Podman, Apple `container`, Compose
 | Podman            | Secondary                    | Supported for local builds.                                                                                                         |
 | Apple `container` | Local Apple silicon workflow | Supported for local macOS 26+ development through CLI commands and VS Code tasks. Docker Compose is not available for this runtime. |
 
-There are two ways to use this image: building it yourself from your own installer ZIP (recommended for most users), or running the pre-built images, which are private to the maintainer (see [Option B](#option-b-pre-built-images)).
+There are three ways to use this project: build the image from your own installer ZIP (recommended for most users), let the public base image install your ZIP at its first start, or run the pre-built images, which are private to the maintainer.
 
 ## Option A: Local Build (Recommended)
 
@@ -125,7 +127,48 @@ Since Polarion requires a license and the installation media is proprietary, you
 
     Polarion, Apache and PostgreSQL now shut down in order on SIGTERM (see [Graceful shutdown](development.md#graceful-shutdown) below); `--stop-timeout 120` above gives that room to finish instead of a `docker stop`/`podman stop` SIGKILLing after Docker's default 10s. `scripts/polarionctl.sh stop` and `start` already do this for you. For Apple `container`, pass the same grace period explicitly when stopping: `container stop --time 120 polarion`.
 
-## Option B: Pre-built Images
+## Option B: Base image, no build
+
+`ghcr.io/phillipboesger/polarion-docker-base` contains everything except Polarion: Ubuntu, Java, PostgreSQL, Apache, Subversion, Mailpit and the start scripts. The container installs Polarion from your ZIP at its first start.
+
+| Tag | For |
+| :--- | :--- |
+| `21`, `latest` | Polarion 2512, 2606, 2612 |
+| `17` | Polarion 2410, 2506 |
+
+Put the installer ZIP, and optionally your license as `polarion.lic`, into a folder such as `data/` and start:
+
+```bash
+docker run -d \
+  --name polarion \
+  --platform linux/amd64 \
+  --memory 4g \
+  --stop-timeout 120 \
+  -p 80:80 \
+  -p 127.0.0.1:5433:5433 \
+  -p 127.0.0.1:5005:5005 \
+  -e TZ="$(readlink /etc/localtime | sed 's#.*zoneinfo/##')" \
+  -v "$PWD/data:/installer:ro" \
+  -v polarion_repo:/data/svn \
+  -v polarion_extensions:/data/extensions \
+  ghcr.io/phillipboesger/polarion-docker-base:21
+```
+
+- **The volumes go to `/data/svn` and `/data/extensions`**, not to the paths below `/opt/polarion` that the other options use. The volumes themselves are the same, so you can switch between the options.
+- With several ZIPs in the folder, choose one with `-e POLARION_ZIP=PolarionALM_2612.zip`.
+- The installation adds a few minutes and happens once per container. A restart keeps it; a new container installs again and finds your data in the volumes.
+- If the container ends right away, `docker logs polarion` says what is missing.
+
+If you create containers often, bake Polarion into your own image instead. It needs no clone of this repository, only a folder with this `Dockerfile` and your ZIP in `data/`:
+
+```dockerfile
+FROM ghcr.io/phillipboesger/polarion-docker-base:21
+RUN --mount=type=bind,source=./data/,target=/installer/ bash image/install-polarion.sh /installer
+```
+
+The result behaves like an image from Option A, including its volume paths. Do not publish it: it contains Polarion.
+
+## Option C: Pre-built Images
 
 Pre-built images are hosted on the GitHub Container Registry (`ghcr.io/phillipboesger/polarion-docker`). They contain licensed Siemens software and are **private to the maintainer**; build your own from your installer ZIP ([Option A](#option-a-local-build-recommended)).
 
@@ -217,6 +260,24 @@ docker compose up -d
 If `polarion_repo` already exists because you also use `scripts/polarionctl.sh`, choose other volume names here and set `POLARION_DATA_VOLUME` / `POLARION_EXTENSIONS_VOLUME` to them, otherwise the two repositories get mixed.
 
 When versions share the volumes, keep in mind that extensions are built for one Polarion version (2606 needs Jakarta builds), so the shared extensions volume must hold builds that fit the version you start. The container records its Polarion version in the SVN volume and logs a note when the volume was last used by a different version.
+
+## Backup, restore and upgrade
+
+```bash
+bash scripts/polarionctl.sh backup                     # writes backups/<volume>-<date>.tar.gz
+bash scripts/polarionctl.sh stop
+bash scripts/polarionctl.sh restore backups/<file>     # --replace overwrites volumes with data
+bash scripts/polarionctl.sh start
+bash scripts/polarionctl.sh upgrade polarion:2612      # backup, then start with the new image
+bash scripts/polarionctl.sh reindex                    # rebuild the index of the running container
+```
+
+- A backup holds the SVN repository and the extensions, the same data that survives `docker rm`. Polarion can keep running: `svnadmin hotcopy` copies a consistent state.
+- **Not in the backup:** the PostgreSQL data. The index is rebuilt at the next start. On 2512 and newer it also holds the user passwords, which are back to their initial values in every new container, with or without a backup.
+- The archive contains password hashes and all project data. It is only readable by you; keep it that way.
+- `restore` refuses to run while the container exists, and leaves volumes with data alone unless you pass `--replace`.
+- `upgrade` changes nothing if the backup fails. Polarion opens the repository of an older version, but extensions have to fit the new one. To go back, `stop`, `restore <file> --replace` and `start` with the old image.
+- `POLARION_IMAGE`, `POLARION_DATA_VOLUME` and `POLARION_EXTENSIONS_VOLUME` apply here as well. The image only provides the tools, so any local Polarion image works.
 
 ## Platform Support
 
