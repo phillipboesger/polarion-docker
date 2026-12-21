@@ -1,8 +1,8 @@
 name: PR Checks
 
 on:
+  # No branch filter: stacked pull requests are checked too.
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
