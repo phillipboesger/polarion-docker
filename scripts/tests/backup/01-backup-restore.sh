@@ -102,6 +102,7 @@ mocked upgrade polarion:missing
 grep -q "docker stop\|docker run" "$work/log" && fail "upgrade to a missing image must not touch anything"
 MOCK_BACKUP=broken mocked upgrade polarion:new
 grep -q "run -d" "$work/log" && fail "upgrade must not start the new image when the backup failed"
+grep -q "docker rm" "$work/log" && fail "upgrade must keep the old container when the backup failed"
 grep -q "Nothing was upgraded" "$work/out" || fail "upgrade must say that nothing was upgraded"
 echo "OK: upgrade stops, backs up and starts; without the image or a backup it does not start the new version"
 

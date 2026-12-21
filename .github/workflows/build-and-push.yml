@@ -268,3 +268,14 @@ jobs:
 
       - name: Test installation, data volumes and restart
         run: bash scripts/tests/base-image/03-first-start.sh
+
+  publish-base-image:
+    name: Base image
+    needs: base-image-first-start
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/base-image.yml
+    with:
+      publish: true

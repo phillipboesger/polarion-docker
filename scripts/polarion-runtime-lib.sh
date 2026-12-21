@@ -342,7 +342,7 @@ polarion_ensure_volume() {
 	fi
 }
 
-polarion_remove_container() {
+polarion_stop_container() {
 	polarion_require_selected_runtime_command
 
 	# Try a real graceful stop first (polarion_starter.sh's shutdown trap needs time to
@@ -353,9 +353,16 @@ polarion_remove_container() {
 	echo "Stopping any existing ${POLARION_CONTAINER_NAME} container (up to 120s for a clean shutdown)..."
 	if polarion_is_apple_container_runtime; then
 		container stop --time 120 "${POLARION_CONTAINER_NAME}" >/dev/null 2>&1 || true
-		container delete --force "${POLARION_CONTAINER_NAME}" >/dev/null 2>&1 || true
 	else
 		docker stop -t 120 "${POLARION_CONTAINER_NAME}" >/dev/null 2>&1 || true
+	fi
+}
+
+polarion_remove_container() {
+	polarion_stop_container
+	if polarion_is_apple_container_runtime; then
+		container delete --force "${POLARION_CONTAINER_NAME}" >/dev/null 2>&1 || true
+	else
 		docker rm -f "${POLARION_CONTAINER_NAME}" >/dev/null 2>&1 || true
 	fi
 }
@@ -410,7 +417,7 @@ polarion_backup() {
 		rm -f "${file}.part"
 		polarion_usage_error "The backup failed."
 	fi
-	mv "${file}.part" "${file}"
+	mv "${file}.part" "${file}" || polarion_usage_error "The backup could not be saved as ${file}."
 	echo "Backup finished: ${file}"
 }
 
