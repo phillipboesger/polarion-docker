@@ -51,7 +51,9 @@ cat > "$bin/wget" <<'EOF'
 printf '%s\n' "$*" >> "$WGET_ARGV_LOG"
 # If the caller pointed WGETRC at a private file, prove the token reached
 # wget through that file (and record only a marker, never the token itself).
-if [ -n "${WGETRC:-}" ] && [ "${WGETRC:-}" != "/dev/null" ] && [ -f "${WGETRC:-}" ]; then
+# Like the real wget, refuse a WGETRC that is not a regular file (/dev/null in a build).
+if [ -n "${WGETRC:-}" ] && [ ! -f "$WGETRC" ]; then echo "wget: bad WGETRC $WGETRC" >&2; exit 1; fi
+if [ -n "${WGETRC:-}" ]; then
   if grep -q '^header = Authorization: Bearer ' "$WGETRC"; then
     echo "wgetrc-header" >> "$WGET_ARGV_LOG"
   fi

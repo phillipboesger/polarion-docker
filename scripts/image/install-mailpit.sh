@@ -44,17 +44,17 @@ trap cleanup EXIT
 
 # The BuildKit secret mount is optional: a missing or empty file simply means
 # "no token", which only costs the higher anonymous API rate limit.
-wgetrc="/dev/null"
 if [ -s "$GITHUB_TOKEN_FILE" ]; then
   # Never put the token in argv (it would show up in the process list) or on
   # stdout: wget reads extra "header = ..." lines from the file named by WGETRC.
   # umask 077 keeps the file private; the trap deletes it again.
   token_file="$(umask 077; mktemp)"
   printf 'header = %s\n' "Authorization: Bearer $(cat "$GITHUB_TOKEN_FILE")" > "$token_file"
-  wgetrc="$token_file"
+  export WGETRC="$token_file"
 fi
 
-api_json="$(WGETRC="$wgetrc" wget --tries=5 --waitretry=5 --timeout=60 -qO- "$api_url")"
+api_json="$(wget --tries=5 --waitretry=5 --timeout=60 -qO- "$api_url")"
+unset WGETRC # the asset download below must not get the token
 
 # Normalize the response so every JSON key starts on its own line; the API may
 # answer with compact or pretty-printed JSON. awk gsub is used instead of
