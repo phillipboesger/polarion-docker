@@ -27,11 +27,11 @@ env:
 
 jobs:
   build-and-push:
-    # ubuntu-latest moved to 26.04, which Playwright 1.53 cannot install browsers on (UI smoke test step)
+    # Pinned so that a change of ubuntu-latest cannot break the UI smoke test unannounced.
     runs-on: ubuntu-24.04
-    # Healthy runs are 6–10 min; the 6 h Actions default let two hung runs burn
-    # ~53 min each. 30 min is ~3x the slowest observed success (9m24s).
-    timeout-minutes: 30
+    # Runs are longer now that nothing is cached between runs; 45 min keeps a hung
+    # run from burning hours while leaving headroom over the cached-era 9m24s best.
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
@@ -49,14 +49,14 @@ jobs:
           df -h
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to GitHub Container Registry
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -132,7 +132,7 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -155,16 +155,20 @@ jobs:
             polarion.build=${{ steps.version.outputs.build_id }}
             polarion.zip=${{ steps.polarion-file.outputs.zip_name }}
 
+      # No cross-run layer cache: a published image must contain current apt,
+      # JDK and Mailpit packages, and a cache shared between runs can leave
+      # those layers weeks old. The "Build and push final image" step below
+      # reuses this build's layers from the job's own buildx builder, so the
+      # published image is the tested one.
       - name: Build and load for testing
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile
           platforms: linux/amd64
           load: true
           tags: polarion:test
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          pull: true
 
       - name: Verify SMTP mail configuration in image
         run: |
@@ -433,9 +437,9 @@ jobs:
           fi
 
       - name: Set up Node.js for UI smoke test
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: UI smoke test (Playwright)
         env:
@@ -443,7 +447,7 @@ jobs:
           POLARION_USER: "admin"
           POLARION_PASS: "admin"
         run: |
-          npm install --no-save playwright@1.53.0
+          npm install --no-save playwright@1.66.1
           npx playwright install --with-deps chromium
 
           cat > polarion-ui-smoke.mjs <<'EOF'
@@ -553,7 +557,7 @@ jobs:
           dmesg 2>/dev/null | tail -n 60 || true
 
       - name: Build and push final image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile
@@ -561,8 +565,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
 
       - name: Generate artifact summary
         run: |
