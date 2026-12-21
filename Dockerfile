@@ -1,12 +1,13 @@
-# Base image for Polarion Docker container
+# Three stages: `system` holds everything except Polarion, `base` is the published image without
+# Polarion, and the last one, `polarion`, is the default and installs Polarion during the build.
 ARG SOURCE_IMAGE=ubuntu:24.04
 # SOURCE_IMAGE defaults to the tagged ubuntu:24.04; the ARG is intentionally overridable.
 # hadolint ignore=DL3006
-FROM $SOURCE_IMAGE
+FROM $SOURCE_IMAGE AS system
 
 # Polarion installer archive to use, relative to the bind-mounted data/ directory
 # (e.g. POLARION_ZIP=PolarionALM_2512.zip). When empty, the build falls back to the
-# single-file glob below, preserving the previous behaviour.
+# only polarion*.zip in data/.
 ARG POLARION_ZIP=
 
 # Temurin JDK major version to install (latest GA release of it). Leave it empty: the build then
@@ -74,10 +75,10 @@ WORKDIR /polarion_root
 # API. The download's SHA-256 checksum is verified against the API's checksum before the
 # archive is extracted (scripts/image/install-jdk.sh), so a corrupted or tampered download
 # fails the build instead of shipping a broken JDK.
-COPY scripts/image/ polarion-versions.conf /tmp/image-scripts/
-RUN sed -i 's/\r//' /tmp/image-scripts/* && \
-  JDK_MAJOR_VERSION="${JDK_MAJOR_VERSION:-$(bash /tmp/image-scripts/jdk-for-zip.sh "${POLARION_ZIP}")}" \
-  bash /tmp/image-scripts/install-jdk.sh
+COPY scripts/image/ polarion-versions.conf /polarion_root/image/
+RUN sed -i 's/\r//' /polarion_root/image/* && \
+  JDK_MAJOR_VERSION="${JDK_MAJOR_VERSION:-$(bash /polarion_root/image/jdk-for-zip.sh "${POLARION_ZIP}")}" \
+  bash /polarion_root/image/install-jdk.sh
 
 # Configure Java alternatives.
 # Same deterministic-resolution reasoning as the postgres symlink above: only one JDK is
@@ -115,44 +116,7 @@ RUN echo "JAVA_HOME and JDK_HOME have been successfully set to:" && \
 # release's own digest before extraction (scripts/image/install-mailpit.sh). The github_token
 # secret is only used for the api.github.com request (rate limit), never for the asset
 # download; without it the build still works, just with the anonymous rate limit.
-RUN --mount=type=secret,id=github_token MAILPIT_VERSION="${MAILPIT_VERSION}" bash /tmp/image-scripts/install-mailpit.sh
-
-# Copy install.expect to Polarion directory and make both scripts executable
-COPY --chmod=755 --chown=0:0 install.expect ./
-RUN sed -i 's/\r//' install.expect
-
-# Unzip Polarion and install it.
-# The Polarion dir is created by unzip mid-RUN under a transient bind-mount, so WORKDIR cannot target it.
-# hadolint ignore=DL3003
-RUN --mount=type=bind,source=./data/,target=/data/ \
-  set -x && \
-  if [ -n "${POLARION_ZIP}" ]; then \
-  zip_path="/data/${POLARION_ZIP}"; \
-  else \
-  set -- /data/[Pp]olarion*.zip; \
-  if [ "$#" -gt 1 ]; then \
-  echo "ERROR: Multiple polarion*.zip archives in data/; pass --build-arg POLARION_ZIP=<file> to choose one of:" >&2; \
-  for candidate in "$@"; do echo "  - $(basename "${candidate}")" >&2; done; \
-  exit 1; \
-  fi; \
-  zip_path="$1"; \
-  fi && \
-  if [ ! -f "${zip_path}" ]; then \
-  echo "ERROR: No Polarion installer ZIP found at ${zip_path}. Add a polarion*.zip (e.g. PolarionALM_2512.zip) to data/ or pass --build-arg POLARION_ZIP=<file>." >&2; \
-  exit 1; \
-  fi && \
-  if [ -z "${JDK_MAJOR_VERSION}" ]; then bash /tmp/image-scripts/jdk-for-zip.sh --check "${zip_path}"; fi && \
-  rm -r /tmp/image-scripts && \
-  echo "Installing Polarion from ${zip_path}" && \
-  unzip -q "${zip_path}" && \
-  cd Polarion && \
-  if ! ../install.expect; then echo "install.expect returned non-zero, continuing to verification" >&2; fi && \
-  test -d /opt/polarion/polarion && \
-  test -d /opt/polarion/data/svn && \
-  cd .. && \
-  rm -r Polarion && \
-  mkdir -p /opt/polarion/bootstrap/svn && \
-  cp -a /opt/polarion/data/svn/. /opt/polarion/bootstrap/svn/
+RUN --mount=type=secret,id=github_token MAILPIT_VERSION="${MAILPIT_VERSION}" bash /polarion_root/image/install-mailpit.sh
 
 # Add PostgreSQL to PATH
 ENV PATH="/usr/lib/postgresql/current/bin:${PATH}"
@@ -174,17 +138,6 @@ RUN sed -i 's/\r//' /root/.bash_aliases && \
 COPY config/baseurl.lua /etc/apache2/lua/baseurl.lua
 COPY config/polarion-baseurl.conf /etc/apache2/conf-available/zz-polarion-baseurl.conf
 RUN sed -i 's/\r//' /etc/apache2/lua/baseurl.lua /etc/apache2/conf-available/zz-polarion-baseurl.conf
-
-# Copy modular entrypoint scripts.
-# Kept last on purpose: these are only read at container start, never at build time, but they
-# change far more often than the JDK/Mailpit/Polarion install layers above — copying them
-# earlier would bust that cache on every script edit. WORKDIR is still /polarion_root.
-COPY entrypoint.d/ /opt/polarion/entrypoint.d/
-RUN sed -i 's/\r//' /opt/polarion/entrypoint.d/*.sh && chmod +x /opt/polarion/entrypoint.d/*.sh
-
-# Copy startup script to root
-COPY polarion_starter.sh ./
-RUN sed -i 's/\r//' polarion_starter.sh && chmod +x polarion_starter.sh
 
 # Report health the same way the compose files do (GET /polarion/ over loopback), so a plain
 # `docker run` without compose gets a health signal too. The timings deliberately do NOT
@@ -209,3 +162,29 @@ EXPOSE 8025/tcp
 
 # Set startup command
 ENTRYPOINT ["./polarion_starter.sh"]
+
+# Everything except Polarion. Published as polarion-docker-base: Siemens does not allow passing
+# Polarion on, so nothing from data/ may ever get into this stage or the one above.
+# A container installs Polarion from the user's own ZIP at its first start.
+FROM system AS base
+COPY entrypoint.d/ /opt/polarion/entrypoint.d/
+RUN sed -i 's/\r//' /opt/polarion/entrypoint.d/*.sh && chmod +x /opt/polarion/entrypoint.d/*.sh
+
+# Copy startup script to root
+COPY polarion_starter.sh ./
+RUN sed -i 's/\r//' polarion_starter.sh && chmod +x polarion_starter.sh
+
+# The first start also installs Polarion.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20m --retries=5 \
+  CMD ["wget", "-o", "/dev/null", "-O", "/dev/null", "http://localhost/polarion/"]
+
+FROM system AS polarion
+
+RUN --mount=type=bind,source=./data/,target=/installer/ \
+  JDK_MAJOR_VERSION="${JDK_MAJOR_VERSION}" bash image/install-polarion.sh /installer "${POLARION_ZIP}"
+
+# Kept last on purpose: these scripts are only read at container start, never at build time, but
+# they change far more often than the Polarion installation above. Copying them earlier would
+# bust that cache on every script edit.
+COPY --from=base /opt/polarion/entrypoint.d/ /opt/polarion/entrypoint.d/
+COPY --from=base /polarion_root/polarion_starter.sh ./

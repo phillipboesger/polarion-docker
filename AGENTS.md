@@ -29,6 +29,7 @@ docker compose -f docker-compose.yml config --quiet   # and docker-compose.dev.y
 - The image intentionally runs as root (Apache/SVN/service permissions depend on it).
 - `base.url` must stay `http://localhost` by default (maintainer decision); any base-URL fix is an opt-in override, not a changed default.
 - One `main` for all Polarion versions, listed in `polarion-versions.conf`. No branch per version; `v<NNNN>` names are reserved for image tags, so working branches use `feat/`, `fix/`, `chore/`.
+- **Nothing from Siemens may get into the public base image** (`Dockerfile` stages `system` and `base`, published as `polarion-docker-base`). `scripts/tests/base-image/01-no-polarion.sh` checks every layer.
 - Never commit credentials or license files; use a gitignored `.env` or runtime mounts.
 - Keep `JDWP_ENABLED=false` for shared/dev images unless interactive debugging is needed.
 

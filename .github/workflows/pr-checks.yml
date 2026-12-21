@@ -191,6 +191,9 @@ jobs:
       - name: Verify Compose data survives down and up
         run: bash scripts/tests/volume/02-compose-down-up.sh
 
+      - name: Verify backup, restore, upgrade and reindex
+        run: bash scripts/tests/backup/01-backup-restore.sh
+
   debug-port-bind-tests:
     name: Debug and Mail Port Binding
     runs-on: ubuntu-latest

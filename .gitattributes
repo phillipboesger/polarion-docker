@@ -14,7 +14,6 @@ scripts/*      text eol=lf
 scripts/image/*  text eol=lf
 scripts/tests/*  text eol=lf
 config/*       text eol=lf
-install.expect text eol=lf
 .env           text eol=lf
 *.env          text eol=lf
 

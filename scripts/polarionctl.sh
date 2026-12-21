@@ -22,6 +22,14 @@ Actions:
                  [--profile dev|prod] selects the configuration profile (flag beats the
                  POLARION_PROFILE environment variable)
   stop           Stop and remove Polarion for the selected runtime
+  backup [file]  Save the repository and the extensions to a .tar.gz (default: backups/),
+                 also while Polarion runs
+  restore <file> [--replace]
+                 Load a backup into the volumes; --replace deletes their current content.
+                 Run stop first
+  upgrade <image>
+                 Stop, back up, then start the same data with another image
+  reindex        Rebuild the search index of the running container
   logs           Stream Polarion application logs
   errors         Stream Polarion application errors only
 EOF
@@ -224,6 +232,31 @@ case "${action}" in
 		;;
 	stop)
 		polarion_remove_container
+		;;
+	backup)
+		polarion_backup "${2:-}"
+		;;
+	restore)
+		[ -n "${2:-}" ] || polarion_usage_error "restore needs the backup file."
+		case "${3:-}" in
+			""|--replace) ;;
+			*) polarion_usage_error "Unknown option '$3' for restore. Supported: --replace." ;;
+		esac
+		polarion_restore "$2" "${3:-}"
+		;;
+	upgrade)
+		[ -n "${2:-}" ] || polarion_usage_error "upgrade needs the new image, e.g. polarion:2612 (see list-images)."
+		export POLARION_IMAGE="$2" POLARION_RUNTIME
+		polarion_require_local_image
+		# Stopped first: a commit made after the backup would be lost when going back. Not removed
+		# yet: a container without volumes holds the only copy of its data.
+		polarion_stop_container
+		(polarion_backup "") || polarion_usage_error "Nothing was upgraded. The previous container ${POLARION_CONTAINER_NAME} is stopped and still there, start it again to continue with it."
+		exec bash "$0" start
+		;;
+	reindex)
+		polarion_runtime_exec "${POLARION_CONTAINER_NAME}" 'service polarion reindex'
+		polarion_wait_for_http_access
 		;;
 	logs)
 		polarion_runtime_exec "${POLARION_CONTAINER_NAME}" 'tail -f $(ls -t /opt/polarion/data/logs/main/*.log | head -n 1)'

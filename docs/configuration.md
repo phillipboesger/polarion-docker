@@ -64,6 +64,7 @@ The image ships two configuration profiles, selected with `POLARION_PROFILE`:
 | PostgreSQL listening | all addresses, external access rule (`host all all 0.0.0.0/0 md5`) added | `localhost` only, no external rule (Polarion and the Script Monitor keep working via localhost:5433) |
 | Built-in Mailpit catcher | on | off (point `SMTP_HOST` at a real mail server; an explicit `SMTP_HOST` is configured in both profiles) |
 | Admin password reset to `admin` (Polarion 2612+) | on: the generated secret is reset to the documented `admin` | off: the generated admin password is kept (see below for how to read it) |
+| A failed startup step | logged as a warning, the container stays up | stops the container with exit code 1. Script Monitor and Copilot seats are optional and stay warnings |
 
 Unchanged in both profiles: the REST API, token auth, the MCP server, the scripting engine, scheduled scripts, the Script Monitor database and logging.
 
@@ -81,7 +82,7 @@ bash scripts/polarionctl.sh start --profile prod   # flag beats the environment 
 POLARION_PROFILE=prod bash scripts/polarionctl.sh start
 ```
 
-Unset or empty `POLARION_PROFILE` means `dev`, which behaves exactly as this image always did. Anything else (a typo) stops the container before any service is configured: `entrypoint.d/00-load-profile.sh` prints the valid values, `polarion_starter.sh` exits before any later entrypoint script runs, and `polarionctl.sh` rejects an invalid profile before docker is ever called. With `--restart unless-stopped` (Compose, `polarionctl.sh`) a typo shows up as a restart loop.
+Unset or empty `POLARION_PROFILE` means `dev`, which behaves exactly as this image always did. Anything else (a typo) stops the container before any service is configured: `entrypoint.d/00-load-profile.sh` prints the valid values, `polarion_starter.sh` exits before any later entrypoint script runs, and `polarionctl.sh` rejects an invalid profile before docker is ever called. With `--restart unless-stopped` (Compose, `polarionctl.sh`) a typo, or a failed step in `prod`, shows up as a restart loop.
 
 **Explicit values beat the profile.** A setting you pass yourself always wins, whichever profile is active: `JDWP_ENABLED=true` with `POLARION_PROFILE=prod` re-enables debugging, `MAILPIT_EMBEDDED=false` with `dev` disables the catcher, `SMTP_HOST`, and `POLARION_RESET_ADMIN_PASSWORD=true|false` work the same way. Compose forwards `POLARION_PROFILE`, `POLARION_RESET_ADMIN_PASSWORD`, `JDWP_ENABLED`, `MAILPIT_EMBEDDED` and `SMTP_HOST`/`SMTP_PORT` as bare pass-through, so setting them on the host shell is enough.
 

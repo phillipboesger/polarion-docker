@@ -12,7 +12,6 @@ on:
       - ".dockerignore"
       - "config/**"
       - "entrypoint.d/**"
-      - "install.expect"
       - "polarion_starter.sh"
       - "polarion-versions.conf"
       - "scripts/image/**"
@@ -215,3 +214,68 @@ jobs:
             echo "Built from \`$ZIP_NAME\` with JDK $JDK."
             if [ "$PUBLISH" = true ]; then printf '\n```\n%s\n```\n' "$TAGS"; fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # The base image is published by base-image.yml, which never sees an installer. This is the only
+  # place where its installation at the first start can be tested.
+  base-image-first-start:
+    name: Base image installs Polarion
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+
+    steps:
+      - name: Free up disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" && df -h /
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Resolve the latest version
+        id: version
+        run: |
+          bash scripts/ci/resolve-versions.sh latest |
+            jq -r '.include[0] | "version=\(.version)", "jdk=\(.jdk)"' | tee -a "$GITHUB_OUTPUT"
+
+      - name: Install the Google Drive client
+        run: |
+          python3 -m venv "$RUNNER_TEMP/drive"
+          "$RUNNER_TEMP/drive/bin/pip" install --quiet -r scripts/ci/requirements.txt
+
+      - name: Build the base image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: base
+          platforms: linux/amd64
+          pull: true
+          load: true
+          tags: polarion-base:test
+          build-args: |
+            JDK_MAJOR_VERSION=${{ steps.version.outputs.jdk }}
+          secrets: |
+            github_token=${{ github.token }}
+
+      - name: Download the installer from Google Drive
+        env:
+          GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_KEY }}
+          GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: '"$RUNNER_TEMP/drive/bin/python" scripts/download_polarion_zip.py'
+
+      - name: Test installation, data volumes and restart
+        run: bash scripts/tests/base-image/03-first-start.sh
+
+  publish-base-image:
+    name: Base image
+    needs: base-image-first-start
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/base-image.yml
+    with:
+      publish: true

@@ -32,5 +32,6 @@ if image_version="$(polarion_image_version)"; then
 	echo "$image_version" > "$SVN_VERSION_MARKER"
 fi
 
-chown -R polarion:www-data "$SVN_DATA_DIR"
+# The slash matters: with the base image this is a link, and chown -R does not follow links.
+chown -R polarion:www-data "$SVN_DATA_DIR/"
 chmod 2775 "$SVN_DATA_DIR"

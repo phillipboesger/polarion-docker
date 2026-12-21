@@ -12,8 +12,8 @@ ENTRYPOINT_DIR="${ENTRYPOINT_DIR:-/opt/polarion/entrypoint.d}"
 PG_BIN="/usr/lib/postgresql/current/bin"
 PGDATA="/opt/polarion/data/postgres-data"
 
-shutdown() {
-    echo "Received stop signal, shutting down services..."
+shutdown() { # shutdown [exit code]
+    echo "Shutting down services..."
     service polarion stop || true
     service apache2 stop || true
     if [ -d "$PGDATA" ]; then
@@ -22,9 +22,9 @@ shutdown() {
     # Mailpit (entrypoint.d/60-mailpit.sh) is intentionally left running here: it's
     # stateless/in-memory, so it needs no ordered shutdown and dies with the container.
     echo "Shutdown complete."
-    exit 0
+    exit "${1:-0}"
 }
-trap shutdown TERM INT
+trap 'shutdown 0' TERM INT
 
 if [ -d "$ENTRYPOINT_DIR" ]; then
     echo "Processing entrypoint scripts in $ENTRYPOINT_DIR..."
@@ -40,14 +40,28 @@ if [ -d "$ENTRYPOINT_DIR" ]; then
             else
                 rc=$?
                 echo "!!! FAILED ($rc): $script" >&2
-                # The profile selection is the one fatal step: with an invalid
+                # Two steps are fatal: without Polarion there is nothing to start, and with an invalid
                 # POLARION_PROFILE the later scripts would apply a half-decided
                 # configuration, so stop before any of them runs (exit 1 ends the
-                # container). Every other script may fail non-fatally as before.
+                # container). Any other failure is a warning in the dev profile and fatal in
+                # prod, where a half-configured server must not stay up unnoticed. Optional
+                # extras stay warnings: Copilot seats need the license, which polarionctl.sh
+                # can only copy into a running container.
                 case "$(basename "$script")" in
+                    00-install-polarion.sh)
+                        echo "FATAL: there is no Polarion to start." >&2
+                        exit 1
+                        ;;
                     00-load-profile.sh)
                         echo "FATAL: profile selection failed; refusing to start with an unvalidated configuration." >&2
                         exit 1
+                        ;;
+                    03-configure-script-monitor-db.sh | 06-configure-copilot.sh) ;;
+                    *)
+                        if [ "${POLARION_PROFILE:-}" = prod ]; then
+                            echo "FATAL: $(basename "$script") failed; the prod profile does not start a half-configured server." >&2
+                            shutdown 1
+                        fi
                         ;;
                 esac
                 failed="${failed} $(basename "$script")"

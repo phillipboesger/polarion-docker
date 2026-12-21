@@ -8,6 +8,8 @@ paths:
 ---
 # Dockerfile and script gotchas
 
+- Three stages: `system` (everything except Polarion), `base` (plus the start scripts, published as `polarion-docker-base`), `polarion` (default, last: installs Polarion from `data/`). Nothing from `data/` may be used in the first two. Never publish an image built from `polarion` outside the private package.
+- `scripts/image/install-polarion.sh` runs in both worlds: in the build of `polarion` and at the first start of a base image container (`entrypoint.d/00-install-polarion.sh`).
 - Shell content needed by the image goes in a file under `scripts/`/`entrypoint.d/` and is `COPY`'d, never quoted inline in a `RUN`. Every COPY'd script is paired with `.gitattributes` LF handling plus `sed -i 's/\r//'` in the Dockerfile.
 - hadolint runs at `failure-threshold: error`, but avoid warnings too: no pipes in `RUN` (DL4006) and use documented inline `# hadolint ignore=` only where unavoidable.
 - The image intentionally runs as root (Apache/SVN/service permissions depend on it).

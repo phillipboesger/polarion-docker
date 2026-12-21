@@ -24,6 +24,10 @@ commit, then `git tag <date> && git push origin <date>` and
   one workflow builds, tests and publishes them. The image tags stay (`v2410` to `v2612`, `latest`);
   the version branches are no longer needed. See "Coming from the version branches" in
   `docs/versions.md`.
+- A public base image, `ghcr.io/phillipboesger/polarion-docker-base`, with everything except Polarion.
+  It installs Polarion from your own ZIP at the first start, no build needed. See "Option B" in
+  `docs/installation.md`.
+- `polarionctl.sh backup`, `restore`, `upgrade` and `reindex`.
 - Tags for the Siemens patch level, e.g. `v2606.2611`, and the labels `polarion.patch`,
   `polarion.zip.sha256` and `polarion.jdk`.
 - A local build picks the JDK from the name of the installer ZIP (17 for 2410 and 2506, 21 for newer
@@ -52,7 +56,10 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ### Changed
 
-- The published image is the one that was tested, not a second build of the same commit.
+- With `POLARION_PROFILE=prod` a failed startup step stops the container instead of leaving a
+  half-configured server running. `dev` still only warns.
+  Script Monitor and Copilot seats are optional and only warn.
+- The published Polarion image is the one that was tested, not a second build of the same commit.
 - CI tests are scripts under `scripts/tests/` and can be run locally.
 - Project site: the hero stack floats with light pulses, steps and sections animate on scroll, and the four closing blocks are one compact band with a one-row footer.
 - The website (`docs/index.html`) has a new design: an isometric layer view, a Docker / OrbStack /
