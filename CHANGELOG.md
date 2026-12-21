@@ -15,7 +15,7 @@ git tag 2.0.0 && git push origin 2.0.0
 gh release create 2.0.0 --title 2.0.0 --notes-file <(awk -v v='## [2.0.0]' 'index($0,v)==1{f=1;next} f&&/^## \[/{exit} f' CHANGELOG.md)
 ```
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-21
 
 Coming from an older state? Read [Upgrading to 2.0](docs/migration-2.0.md) first, above all if you use Docker Compose.
 
