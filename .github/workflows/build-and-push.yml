@@ -169,6 +169,10 @@ jobs:
           load: true
           tags: polarion:test
           pull: true
+          # Optional GitHub API rate-limit relief for the Mailpit install step;
+          # the build works without it (see scripts/image/install-mailpit.sh).
+          secrets: |
+            github_token=${{ github.token }}
 
       - name: Verify SMTP mail configuration in image
         run: |
@@ -565,6 +569,10 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Optional GitHub API rate-limit relief for the Mailpit install step;
+          # the build works without it (see scripts/image/install-mailpit.sh).
+          secrets: |
+            github_token=${{ github.token }}
 
       - name: Generate artifact summary
         run: |
