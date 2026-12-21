@@ -36,11 +36,10 @@ The pre-built images contain licensed Siemens software and are private to the
 maintainer, so the registry denies public pulls. Build your own from your installer
 ZIP ([Option A](./installation.md#option-a-local-build-recommended)).
 
-### Which tag or branch do I use?
+### Which tag do I use?
 
-One branch per Polarion version (`v2410`, `v2506`, `v2512`, `v2606`), `main`
-builds the newest. `v<NNNN>` is a floating tag that moves with every build of
-that branch. To see which build a container really runs, read its labels:
+`v<NNNN>` for a Polarion version, for example `v2606`, or `latest` for the newest.
+Both move with every build. See [versions](./versions.md). To see which build a container really runs, read its labels:
 
 ```bash
 docker ps --format '{{.Names}}\t{{.Label "polarion.build"}}'

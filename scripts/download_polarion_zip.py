@@ -1,115 +1,96 @@
-import io
+"""Download the newest Polarion installer of one version from the private Google Drive folder.
+
+Environment: GOOGLE_SERVICE_ACCOUNT_KEY, GOOGLE_DRIVE_FOLDER_ID, VERSION (four digits, e.g. 2512).
+Accepts Siemens' own names (PolarionALM_2606.2611_linux.zip, PolarionALM_2606_linux.zip) and the
+short form PolarionALM_2606.zip. The highest monthly patch wins, then the newest upload.
+"""
+
+import hashlib
 import json
 import os
+import re
 import sys
 
-from google.oauth2 import service_account
-from googleapiclient.discovery import build
-from googleapiclient.http import MediaIoBaseDownload
+INSTALLER = re.compile(r"PolarionALM_(\d{4})(?:\.(\d{4}))?(?:_linux)?\.zip")
+
+
+def pick_installer(files: list, version: str):
+    """Return (file, patch) for the newest installer of `version`, or None. patch may be ''."""
+    found = []
+    for entry in files:
+        match = INSTALLER.fullmatch(entry["name"])
+        if match and match.group(1) == version:
+            patch = match.group(2) or ""
+            found.append((int(patch or 0), entry.get("createdTime", ""), patch, entry))
+    if not found:
+        return None
+    best = max(found, key=lambda item: item[:2])
+    return best[3], best[2]
 
 
 def _build_service(sa_key: str):
-    info = json.loads(sa_key)
+    # Imported here so the selection logic can be tested without the Google libraries.
+    from google.oauth2 import service_account
+    from googleapiclient.discovery import build
+
     creds = service_account.Credentials.from_service_account_info(
-        info,
-        scopes=["https://www.googleapis.com/auth/drive.readonly"],
+        json.loads(sa_key), scopes=["https://www.googleapis.com/auth/drive.readonly"]
     )
     return build("drive", "v3", credentials=creds)
 
 
-def _find_exact_version(service, folder_id: str, ver_num: str):
-    target_name = f"PolarionALM_{ver_num}.zip"
-    query = f"'{folder_id}' in parents and name = '{target_name}' and trashed = false"
-    resp = service.files().list(q=query, fields="files(id,name)", pageSize=1).execute()
-    files = resp.get("files", [])
-    if not files:
-        sys.stderr.write(f"No file named {target_name} found in folder {folder_id}\n")
-        sys.exit(1)
-    file_id = files[0]["id"]
-    return file_id, target_name
+def _download(service, file_id: str, target: str) -> str:
+    """Stream the file to disk and return its SHA-256."""
+    from googleapiclient.http import MediaIoBaseDownload
 
-
-def _extract_ver(name: str) -> int:
-    # Erwartet Namen wie "PolarionALM_2512.zip" -> 2512
-    base = os.path.basename(name)
-    if base.startswith("PolarionALM_") and base.endswith(".zip"):
-        middle = base[len("PolarionALM_") : -len(".zip")]
-        if middle.isdigit():
-            return int(middle)
-    return -1
-
-
-def _find_latest(service, folder_id: str):
-    query = (
-        f"'{folder_id}' in parents and name contains 'PolarionALM_' and "
-        "name contains '.zip' and trashed = false"
-    )
-    resp = service.files().list(q=query, fields="files(id,name)", pageSize=1000).execute()
-    files = resp.get("files", [])
-    if not files:
-        sys.stderr.write(f"No Polarion ZIPs found in folder {folder_id}\n")
-        sys.exit(1)
-
-    candidates = [(_extract_ver(f["name"]), f) for f in files]
-    candidates = [c for c in candidates if c[0] >= 0]
-    if not candidates:
-        sys.stderr.write(
-            f"No Polarion ZIPs with parsable version in folder {folder_id}\n"
+    with open(target, "wb") as out:
+        downloader = MediaIoBaseDownload(
+            out, service.files().get_media(fileId=file_id), chunksize=64 * 1024 * 1024
         )
-        sys.exit(1)
+        done = False
+        while not done:
+            status, done = downloader.next_chunk(num_retries=5)
+            if status:
+                print(f"Download {int(status.progress() * 100)}%.")
 
-    _, best_file = max(candidates, key=lambda x: x[0])
-    file_id = best_file["id"]
-    target_name = best_file["name"]
-    return file_id, target_name
+    digest = hashlib.sha256()
+    with open(target, "rb") as saved:
+        for block in iter(lambda: saved.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def main() -> None:
-    sa_key = os.environ["GOOGLE_SERVICE_ACCOUNT_KEY"]
-    folder_id = os.environ["GOOGLE_DRIVE_FOLDER_ID"]
     version = os.environ["VERSION"]
+    if not re.fullmatch(r"\d{4}", version):
+        sys.exit(f"VERSION must be four digits, got {version!r}")
 
-    service = _build_service(sa_key)
+    service = _build_service(os.environ["GOOGLE_SERVICE_ACCOUNT_KEY"])
+    folder_id = os.environ["GOOGLE_DRIVE_FOLDER_ID"]
+    listing = (
+        service.files()
+        .list(
+            q=f"'{folder_id}' in parents and name contains 'PolarionALM_{version}' and trashed = false",
+            fields="files(id,name,createdTime,sha256Checksum)",
+            pageSize=1000,
+        )
+        .execute()
+    )
+    picked = pick_installer(listing.get("files", []), version)
+    if picked is None:
+        sys.exit(f"No installer for Polarion {version} in the Drive folder")
+    entry, patch = picked
 
-    # Version-Branch (z.B. v2512): exakte Datei "PolarionALM_2512.zip"
-    if version.startswith("v") and version[1:].isdigit():
-        ver_num = version[1:]
-        file_id, target_name = _find_exact_version(service, folder_id, ver_num)
-    # main/master: wähle die neueste Datei nach Versionsnummer im Namen
-    else:
-        file_id, target_name = _find_latest(service, folder_id)
+    sha256 = _download(service, entry["id"], "data/polarion-linux.zip")
+    if sha256 != entry.get("sha256Checksum"):
+        sys.exit(f"{entry['name']}: SHA-256 {sha256}, Drive says {entry.get('sha256Checksum')}")
+    print(f"Downloaded {entry['name']} (SHA-256 {sha256}) to data/polarion-linux.zip")
 
-    request = service.files().get_media(fileId=file_id)
-    fh = io.BytesIO()
-    downloader = MediaIoBaseDownload(fh, request)
-    done = False
-    while not done:
-        status, done = downloader.next_chunk()
-        if status:
-            print(f"Download {int(status.progress() * 100)}%.")
-
-    fh.seek(0)
-    with open("data/polarion-linux.zip", "wb") as f:
-        f.write(fh.read())
-
-    print(f"Downloaded {target_name} to data/polarion-linux.zip")
-    _report_resolved_zip(target_name)
-
-
-def _report_resolved_zip(target_name: str) -> None:
-    """Expose the resolved installer basename to the calling GitHub Actions step.
-
-    The build labels the published image with the exact archive it consumed
-    (polarion.zip), which is what distinguishes two builds of the same Polarion
-    version. Outside Actions GITHUB_OUTPUT is unset and this is a no-op.
-    """
+    # Used for the image labels and the patch tag. Every value matched a strict pattern above.
     github_output = os.environ.get("GITHUB_OUTPUT")
-    if not github_output:
-        return
-    with open(github_output, "a", encoding="utf-8") as out:
-        # Drive allows newlines in file names; they would inject extra step outputs.
-        safe_name = target_name.replace("\r", " ").replace("\n", " ")
-        out.write(f"zip_name={safe_name}\n")
+    if github_output:
+        with open(github_output, "a", encoding="utf-8") as out:
+            out.write(f"zip_name={entry['name']}\npatch={patch}\nsha256={sha256}\n")
 
 
 if __name__ == "__main__":

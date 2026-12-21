@@ -18,8 +18,22 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+### Added
+
+- All Polarion versions are built from `main`. `polarion-versions.conf` lists them with their JDK, and
+  one workflow builds, tests and publishes them. The image tags stay (`v2410` to `v2612`, `latest`);
+  the version branches are no longer needed. See "Coming from the version branches" in
+  `docs/versions.md`.
+- Tags for the Siemens patch level, e.g. `v2606.2611`, and the labels `polarion.patch`,
+  `polarion.zip.sha256` and `polarion.jdk`.
+- A local build picks the JDK from the name of the installer ZIP (17 for 2410 and 2506, 21 for newer
+  versions). `JDK_MAJOR_VERSION` still overrides it. Siemens' own file names, such as
+  `PolarionALM_2606.2611_linux.zip`, work everywhere.
+
 ### Fixed
 
+- Every version, not only 2410, recovers from a stale Apache PID file and keeps the rest of a
+  `config.sh` line when the biased-locking flags are removed.
 - Compose keeps the Polarion data: both Compose files now mount the named volumes `polarion_repo` and
   `polarion_extensions`, the same ones `scripts/polarionctl.sh` uses. Before, `docker compose down`
   or a recreate deleted the SVN repository and the extensions. `POLARION_DATA_VOLUME` and
@@ -38,6 +52,8 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ### Changed
 
+- The published image is the one that was tested, not a second build of the same commit.
+- CI tests are scripts under `scripts/tests/` and can be run locally.
 - Project site: the hero stack floats with light pulses, steps and sections animate on scroll, and the four closing blocks are one compact band with a one-row footer.
 - The website (`docs/index.html`) has a new design: an isometric layer view, a Docker / OrbStack /
   Apple Container switch and the header and footer shared with the sister sites. Commands and claims

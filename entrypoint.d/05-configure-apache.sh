@@ -59,6 +59,8 @@ fi
 if ! validate_apache_config; then
     echo "❌ Aborting Apache start due to invalid configuration."
 else
+    # A PID file left by an unclean stop would keep Apache from starting.
+    rm -f /var/run/apache2/apache2.pid
     service apache2 start
     echo "✅ Apache started successfully."
 fi

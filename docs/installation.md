@@ -47,7 +47,7 @@ Since Polarion requires a license and the installation media is proprietary, you
     container builder stop
     ```
 
-    **Selecting a version when multiple ZIPs are present.** Pass `--build-arg POLARION_ZIP=<filename>` to install a specific archive and tag the image per version:
+    **Selecting a version when multiple ZIPs are present.** Pass `--build-arg POLARION_ZIP=<filename>` to install a specific archive and tag the image per version. The version in the file name also selects the JDK (17 for 2410 and 2506, 21 for newer versions):
 
     ```bash
     docker build --platform linux/amd64 \

@@ -400,13 +400,10 @@ polarion_list_zips() {
 
 polarion_derive_image_tag_from_zip() {
 	# Derive a version-specific image tag from a ZIP filename
-	# (e.g. PolarionALM_2512.zip -> polarion:2512). Falls back to polarion:local
-	# when no version-like trailing number can be extracted.
-	local zip_name base version
-	zip_name="$1"
-	base="$(basename "${zip_name}")"
-	base="${base%.*}"
-	version="$(printf '%s' "${base}" | grep -oE '[0-9]{3,}$' || true)"
+	# (PolarionALM_2512.zip and Siemens' PolarionALM_2512.2611_linux.zip -> polarion:2512).
+	# Falls back to polarion:local when the name contains no version.
+	local version
+	version="$(basename "$1" | sed -nE 's/^[^0-9]*([0-9]{4})([^0-9].*)?$/\1/p')"
 	if [ -n "${version}" ]; then
 		printf 'polarion:%s\n' "${version}"
 	else

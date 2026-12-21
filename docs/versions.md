@@ -2,62 +2,87 @@
 
 # Versions and image tags
 
-One branch per Polarion version, and what each image tag means.
+Every supported Polarion version is built from the `main` branch. You choose the version with the image tag, or with the installer ZIP when you build yourself.
 
-- [Image tags and versions](#image-tags-and-versions)
+- [Image tags](#image-tags)
 - [Supported versions](#supported-versions)
+- [Building a specific version](#building-a-specific-version)
+- [How images are built](#how-images-are-built)
+- [Coming from the version branches](#coming-from-the-version-branches)
 
-## Image tags and versions
+## Image tags
 
-Each Polarion version lives on its own branch, and that branch name drives everything else (a manual **Run workflow** can override it with the `version` input):
+| Tag | What you get |
+| :--- | :--- |
+| `v2606` | Polarion 2606 with the newest Siemens patch available. Also published as `polarion-v2606`. |
+| `v2606.2611` | Polarion 2606 with exactly the Siemens patch 2611 (November 2026), if that patch was built. |
+| `latest`, `main` | The newest Polarion version. |
 
-| Branch  | Installer archive          | Published image tags      |
-| :------ | :------------------------- | :------------------------ |
-| `v2612` | `PolarionALM_2612.zip`     | `v2612`, `polarion-v2612` |
-| `v2606` | `PolarionALM_2606.zip`     | `v2606`, `polarion-v2606` |
-| `v2512` | `PolarionALM_2512.zip`     | `v2512`, `polarion-v2512` |
-| `v2506` | `PolarionALM_2506.zip`     | `v2506`, `polarion-v2506` |
-| `v2410` | `PolarionALM_2410.zip`     | `v2410`, `polarion-v2410` |
-| `main`  | newest `PolarionALM_*.zip` | `main`, `latest`          |
-
-A version branch must be named exactly `v` plus four digits — the build workflow only triggers on `v[0-9][0-9][0-9][0-9]`. Working branches such as `v2410-sync` therefore start no build at all; previously they matched a broad `v*` trigger, downloaded the wrong installer and published a stray tag under their own name.
-
-`v<NNNN>` is a floating tag: every build of that branch re-points it at the newest image, exactly like `latest`. Pull it to update, no matter how many containers still use the old one:
+All tags float: a new build moves them to the newest image. Pull to update:
 
 ```bash
 docker run --pull=always ghcr.io/phillipboesger/polarion-docker:v2512
 ```
 
-Existing containers keep running on the image they were started from — a container is bound to the image ID, not the tag. To tell which build a container is actually on, read the provenance labels:
+A running container stays on the image it was started from. Its labels say which build that is:
 
 ```bash
 docker ps --format '{{.Names}}\t{{.Image}}\t{{.Label "polarion.build"}}'
 docker inspect --format '{{json .Config.Labels}}' ghcr.io/phillipboesger/polarion-docker:v2512
-# polarion.version=v2512
-# polarion.build=v2512-260728-d0450b0   ← identifies the exact build behind the floating tag
-# polarion.zip=PolarionALM_2512.zip     ← the Siemens archive it was built from
-# org.opencontainers.image.revision / .created
 ```
 
-`polarion.zip` is what distinguishes two builds of the same Polarion version. Images built before these labels existed do not carry them at all.
+| Label | Example | Meaning |
+| :--- | :--- | :--- |
+| `polarion.version` | `v2512` | Polarion version |
+| `polarion.patch` | `2611` | Siemens patch, empty for the initial release |
+| `polarion.build` | `v2512-260728-d0450b0` | Version, build date (UTC) and commit |
+| `polarion.zip` | `PolarionALM_2512.2611_linux.zip` | Siemens archive the image was built from |
+| `polarion.zip.sha256` | | Checksum of that archive |
+| `polarion.jdk` | `21` | JDK major version |
 
-Locally built images are tagged `polarion:<NNNN>` (no `v`) plus `polarion:local`.
+Images you build locally are tagged `polarion:<NNNN>` (no `v`) plus `polarion:local`.
 
 ## Supported versions
 
-This repository tracks roughly the same ~2-year window Siemens supports, one branch per Polarion version. Once a branch falls outside that window and has diverged too far for a merge to still be a straightforward sync, it is declared EOL: its head is tagged (`eol/vNNNN`) so the exact state remains buildable, and the branch itself is removed so the branch list only shows what's actively maintained.
+Siemens supports a Polarion version for about two years, and this repository follows that. [`polarion-versions.conf`](../polarion-versions.conf) is the list the builds use:
 
-| Branch  | Status                    |
-| :------ | :------------------------ |
-| `v2612` | maintained (released)     |
-| `v2606` | maintained                |
-| `v2512` | maintained                |
-| `v2506` | maintained                |
-| `v2410` | maintained                |
-| `v2404` | EOL — see tag `eol/v2404` |
+| Polarion | JDK | Status |
+| :--- | :--- | :--- |
+| 2612 | 21 | supported, published as `latest` |
+| 2606 | 21 | supported |
+| 2512 | 21 | supported |
+| 2506 | 17 | supported |
+| 2410 | 17 | supported |
+| 2404 | 17 | archived, see the tag `eol/v2404` |
 
-`main` always builds the newest installer archive available and is where changes land first; the maintained version branches are synced from it.
+An archived version keeps its last published image tag. It is no longer rebuilt, so it gets no new Ubuntu, Java or Polarion patches.
 
-**Keeping the version branches in sync.** Every version branch is `main` plus a short, explicit list of version-specific differences (JDK major version, startup fixes a particular Polarion release needs), kept in that branch's `.github/version-branch-overrides`. Everything else, features and docs included, must match `main`. To sync, merge `main` into a `sync/vNNNN-<date>` branch, keep only what the overrides file allows, and open a PR into `vNNNN`; a permanent new difference goes into the overrides file in the same PR. The [Version Branch Drift](../.github/workflows/version-branch-drift.yml) workflow compares every version branch's content with `main` on each push to `main` and weekly: unsynced changes younger than 14 days are warnings, older ones fail the run. It compares content rather than git history because PRs are squash-merged, so ancestry can't show what a branch already has.
+## Building a specific version
 
-`v2404` predated the `POLARION_ZIP` refactor, had no multi-arch (Apple silicon) support and no Mailpit catcher, and had not been touched since 2026-03-04 — declared EOL and archived per [#77](https://github.com/phillipboesger/polarion-docker/issues/77).
+Put the Siemens ZIP into `data/` and name it. The version in the file name also selects the JDK:
+
+```bash
+docker build --platform linux/amd64 \
+  --build-arg POLARION_ZIP=PolarionALM_2506.2611_linux.zip \
+  -t polarion:2506 .
+```
+
+With Compose: `POLARION_ZIP=PolarionALM_2506.2611_linux.zip docker compose -f docker-compose.dev.yml build`.
+
+`--build-arg JDK_MAJOR_VERSION=17` overrides the JDK. If you leave out `POLARION_ZIP` and the only ZIP in `data/` needs another JDK than the newest version, the build stops and tells you which argument to add.
+
+## How images are built
+
+[`build-and-push.yml`](../.github/workflows/build-and-push.yml) builds each version in its own job, runs the tests on the finished image and pushes exactly that image. It runs when something that ends up in the image changes on `main`, and by hand: **Actions → Build and Push Docker Image → Run workflow**, with `versions` set to `all`, `latest` or a list like `2606,2512`. Runs from another branch, or with `publish` switched off, test the images without publishing them.
+
+For every version the newest installer in the maintainer's private storage is used: the highest Siemens patch wins.
+
+To add a Polarion version, add its line at the top of `polarion-versions.conf` and update the table above. To retire one, change `supported` to `archived`.
+
+## Coming from the version branches
+
+Before 2.0 every Polarion version had its own branch (`v2410`, `v2506`, and so on). Those branches are no longer needed:
+
+- **Images:** nothing changes, the tags `v2410` to `v2612` stay.
+- **Local builds:** use `main` for every version and pass `POLARION_ZIP`. The JDK follows from it, so 2410 and 2506 need no separate branch.
+- **Own changes on a version branch:** move them to `main`. Version differences belong in `polarion-versions.conf` or in a check inside the script that needs it.
