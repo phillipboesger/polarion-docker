@@ -18,6 +18,24 @@ commit, then `git tag <date> && git push origin <date>` and
 
 ## [Unreleased]
 
+### Fixed
+
+- Compose keeps the Polarion data: both Compose files now mount the named volumes `polarion_repo` and
+  `polarion_extensions`, the same ones `scripts/polarionctl.sh` uses. Before, `docker compose down`
+  or a recreate deleted the SVN repository and the extensions. `POLARION_DATA_VOLUME` and
+  `POLARION_EXTENSIONS_VOLUME` select other names. **If you run Compose today, copy your data out
+  before you recreate the container** (see "Data volumes" in `docs/installation.md`).
+- Published images contain current packages: the CI layer cache could keep Ubuntu, Java and Mailpit
+  layers for weeks, so it is gone.
+- Polarion 2612 is no longer documented as an Early Access build.
+
+### Security
+
+- The image build checks the SHA-256 of the downloaded JDK and Mailpit archives and stops on a
+  mismatch.
+- Dependabot watches the GitHub Actions and the base image; all actions are on their current major
+  versions.
+
 ### Changed
 
 - Project site: the hero stack floats with light pulses, steps and sections animate on scroll, and the four closing blocks are one compact band with a one-row footer.

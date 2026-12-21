@@ -125,7 +125,7 @@ Each Polarion version has its own branch. `main` always builds the newest instal
 | 2506 | `v2506` |
 | 2410 | `v2410` |
 
-Pre-built images live at `ghcr.io/phillipboesger/polarion-docker` with **restricted access**: ask the repository owner, or build locally. Tags, labels and the end-of-life policy are described in [versions](./docs/versions.md).
+Pre-built images live at `ghcr.io/phillipboesger/polarion-docker`; they contain licensed Siemens software and are private to the maintainer, so build your own from your installer ZIP. Tags, labels and the end-of-life policy are described in [versions](./docs/versions.md).
 
 ## Documentation
 

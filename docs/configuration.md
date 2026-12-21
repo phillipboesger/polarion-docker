@@ -19,8 +19,10 @@ Everything you can change without rebuilding the image.
 
 - **WebSocket Support**: Automatically configures Apache `ProxyPassMatch` to enable Polarion LiveDoc collaboration and other real-time features.
 - **PostgreSQL Auto-Config**: Sets up `listen_addresses` and `pg_hba.conf` to allow external connections (essential for container networking).
-- **Always-Current JDK**: The build fetches the latest Eclipse Temurin GA release for the configured major version (`--build-arg JDK_MAJOR_VERSION=21` by default) from the Adoptium API on every build, so images always ship the newest patch/security updates instead of a pinned build.
+- **Always-Current JDK**: The build fetches the latest Eclipse Temurin GA release for the configured major version (`--build-arg JDK_MAJOR_VERSION=21` by default) from the Adoptium API on every build, so images always ship the newest patch/security updates instead of a pinned build. The archive's SHA-256 checksum is verified against the Adoptium API before installation, and the Mailpit release archive's digest is verified against the GitHub release before installation. The Mailpit lookup uses the GitHub API, which allows 60 anonymous requests per hour and IP address; if a build behind a shared address hits that limit, pass a token with `--secret id=github_token,src=<file>`. Pinned Mailpit releases older than mid-2025 have no digest and cannot be installed.
 - **Automatic Workspace Cleanup**: On every container start, stale Eclipse workspace metadata (`.config` and `.metadata`) is removed from `/opt/polarion/data/workspace/` before Polarion launches, preventing stale data caused by changed plugins in the `/opt/polarion/polarion/extensions/` directory.
+
+**Data volumes.** The Compose files mount all data that must survive a recreate as the two named volumes `polarion_repo` (`/opt/polarion/data/svn`) and `polarion_extensions` (`/opt/polarion/polarion/extensions`), the same volumes `scripts/polarionctl.sh` uses. `POLARION_DATA_VOLUME` and `POLARION_EXTENSIONS_VOLUME` select other names (e.g. one pair per Polarion version); `docker compose down -v` deletes the volumes with all their data. See [Data volumes](./installation.md#data-volumes).
 
 ## Environment Variables
 
@@ -262,5 +264,3 @@ The image enables the new 2612 features by default. `com.siemens.polarion.mcp.en
 | `com.siemens.polarion.rest.enabled=true` + `...restApiToken.enabled=true` | Already default; both features require REST with token authentication |
 
 Polarion 2612 generates a random admin password at install time. `entrypoint.d/08-reset-admin-password.sh` resets it to the documented default `admin` at first start, only while the stored password still equals the generated one; a password changed in Polarion is never touched.
-
-2612 is an Early Access build for testing only, not for production use.

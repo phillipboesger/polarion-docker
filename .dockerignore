@@ -28,7 +28,11 @@ Thumbs.db
 # Documentation
 README.md
 
-scripts/
+# Everything under scripts/ stays out of the build context EXCEPT scripts/image:
+# the Dockerfile COPYs scripts/image/ (the verified JDK/Mailpit install scripts)
+# into the image. The negation must come after the exclusion below.
+scripts/*
+!scripts/image
 
 # Docker Compose files (not needed in image)
 docker-compose*.yml

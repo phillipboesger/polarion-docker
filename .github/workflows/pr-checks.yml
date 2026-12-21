@@ -14,10 +14,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Lint Dockerfile (hadolint)
-        uses: hadolint/hadolint-action@v3.1.0
+        uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: Dockerfile
           failure-threshold: error
@@ -52,13 +52,16 @@ jobs:
           docker compose -f docker-compose.dev.yml config --quiet
           echo "✅ docker-compose.dev.yml valid"
 
+      - name: Verify checksum handling of build downloads
+        run: bash scripts/tests/verified-downloads.sh
+
   timezone-tests:
     name: Timezone Auto-Detection
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build isolated timezone test image
         run: |
@@ -389,7 +392,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build isolated shutdown test image
         run: |
@@ -501,7 +504,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build isolated Copilot config test image
         run: |
@@ -670,7 +673,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build isolated scripting test image
         run: |
@@ -773,7 +776,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Test 08-reset-admin-password.sh against stubbed psql and secrets-cli
         run: |
@@ -824,7 +827,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build isolated profile test image
         run: |
@@ -1119,7 +1122,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build isolated Apache test image
         run: |
@@ -1253,7 +1256,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify scripts/check-version-branch-drift.sh against a fixture repository
         run: |
@@ -1360,7 +1363,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify volume selection, the SVN version marker and SVN credential handling
         run: |
@@ -1502,13 +1505,56 @@ jobs:
           docker run --rm -v "$(pwd)/scripts:/repo/scripts:ro" -v "$(pwd)/entrypoint.d:/repo/entrypoint.d:ro" \
             -v /tmp/volume-test.sh:/volume-test.sh:ro -w /repo ubuntu:24.04 bash /volume-test.sh
 
+      - name: Verify Compose keeps the data volumes
+        run: bash scripts/tests/compose-volumes.sh
+
+      - name: Verify Compose data survives down and up
+        run: |
+          # CI-only (starts real containers; never run this step locally). Uses only the
+          # public alpine:3 image, never the licensed Polarion image: an override file
+          # swaps the service image and entrypoint, so this exercises the real volume
+          # declarations of docker-compose.yml against a trivial container. The probe
+          # file must live on after `down` + `up` (named volumes are kept), and only
+          # `down -v` may delete it.
+          cat > /tmp/volume-survival-override.yml <<'EOF'
+          services:
+            polarion:
+              image: alpine:3
+              platform: linux/amd64
+              entrypoint: ["sleep", "300"]
+              ports: !reset []
+              healthcheck: {disable: true}
+          EOF
+          compose() { docker compose -f docker-compose.yml -f /tmp/volume-survival-override.yml "$@"; }
+
+          compose up -d
+          compose exec -T polarion sh -c 'mkdir -p /opt/polarion/data/svn && echo probe > /opt/polarion/data/svn/probe'
+          compose down
+          compose up -d
+          if ! compose exec -T polarion test -f /opt/polarion/data/svn/probe; then
+            compose logs
+            echo "FAIL: the SVN data volume did not survive 'docker compose down' + 'up'"
+            compose down -v
+            exit 1
+          fi
+          echo "OK: the probe file survived down + up (named volumes are kept)"
+          compose down -v
+          for vol in polarion_repo polarion_extensions; do
+            if docker volume inspect "$vol" >/dev/null 2>&1; then
+              echo "FAIL: 'down -v' left the volume '$vol' behind"
+              exit 1
+            fi
+          done
+          echo "OK: 'down -v' removed both volumes"
+          echo "✅ Compose data volumes survive a recreate and are removed only by down -v"
+
   debug-port-bind-tests:
     name: Debug and Mail Port Binding
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify database, JDWP and Mailpit ports publish on loopback by default
         run: |
@@ -1601,7 +1647,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify extra JVM flags from JAVA_OPTS reach config.sh safely
         run: |
@@ -1732,7 +1778,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify POSTGRES_SHARED_BUFFERS reaches postgresql.conf safely
         run: |
