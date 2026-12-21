@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   polarion:
     build:
@@ -48,9 +46,6 @@ services:
       # the bind mount below alone fails on Docker Desktop (macOS/Windows), which serves
       # /etc/localtime from its Linux VM (UTC). The mount stays as the fallback elsewhere.
       - TZ
-      # The built-in Mailpit catcher runs by default and captures Polarion's outgoing
-      # notification mail (open http://localhost:8025). To route mail to a real server
-      # instead, set SMTP_HOST/SMTP_PORT here; to disable the catcher, set MAILPIT_EMBEDDED=false.
       # Outbound HTTP hosts Polarion scripts may call (scripting.httpClient.allowedHosts).
       # Bare pass-through, like TZ: set on the host shell to widen the http://localhost default.
       - SCRIPTING_ALLOWED_HOSTS
@@ -60,6 +55,10 @@ services:
       # "Small instances and large documents" section.
       - POSTGRES_SHARED_BUFFERS
     volumes:
+      # These two hold all Polarion data that must survive a recreate
+      # (docker compose down / up, image updates): the SVN repository and the extensions.
+      - polarion_repo:/opt/polarion/data/svn
+      - polarion_extensions:/opt/polarion/polarion/extensions
       # Matches the container clock to the host's real timezone with no configuration needed.
       # Mounted to /etc/host-localtime, not /etc/localtime directly: entrypoint.d/00-configure
       # -timezone.sh copies it into the container's own /etc/localtime at startup, which also
@@ -84,3 +83,12 @@ services:
     # still mid-stop when the grace period expires gets SIGKILLed, which is exactly the
     # unclean shutdown this trap exists to avoid.
     stop_grace_period: 120s
+
+# Explicit volume names so Compose shares the volumes that scripts/polarionctl.sh
+# and the docs use (polarion_repo / polarion_extensions). POLARION_DATA_VOLUME and
+# POLARION_EXTENSIONS_VOLUME select other names, e.g. one pair per Polarion version.
+volumes:
+  polarion_repo:
+    name: ${POLARION_DATA_VOLUME:-polarion_repo}
+  polarion_extensions:
+    name: ${POLARION_EXTENSIONS_VOLUME:-polarion_extensions}

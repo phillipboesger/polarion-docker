@@ -19,7 +19,7 @@ Every way to build and run the image: Docker, Podman, Apple `container`, Compose
 | Podman            | Secondary                    | Supported for local builds.                                                                                                         |
 | Apple `container` | Local Apple silicon workflow | Supported for local macOS 26+ development through CLI commands and VS Code tasks. Docker Compose is not available for this runtime. |
 
-There are two ways to use this image: building it yourself (recommended for most users) or requesting access to pre-built images.
+There are two ways to use this image: building it yourself from your own installer ZIP (recommended for most users), or running the pre-built images, which are private to the maintainer (see [Option B](#option-b-pre-built-images)).
 
 ## Option A: Local Build (Recommended)
 
@@ -127,8 +127,7 @@ Since Polarion requires a license and the installation media is proprietary, you
 
 ## Option B: Pre-built Images
 
-Pre-built images are hosted on the GitHub Container Registry (`ghcr.io/phillipboesger/polarion-docker`).
-**Note:** Access to these images is **restricted**. You must request access from the repository owner to pull them.
+Pre-built images are hosted on the GitHub Container Registry (`ghcr.io/phillipboesger/polarion-docker`). They contain licensed Siemens software and are **private to the maintainer**; build your own from your installer ZIP ([Option A](#option-a-local-build-recommended)).
 
 If you have access:
 
@@ -202,7 +201,7 @@ The checked-in Compose files cap the Polarion container at `4g` RAM and default 
 
 ## Data volumes
 
-Only the SVN repository (`/opt/polarion/data/svn`) and the extensions (`/opt/polarion/polarion/extensions`) live in named volumes and survive `docker rm`. By default `scripts/polarionctl.sh`, the VS Code tasks and the examples above use `polarion_repo` and `polarion_extensions` for every Polarion version. To keep versions apart, pick your own names, e.g. `POLARION_DATA_VOLUME=polarion_repo_v2506 POLARION_EXTENSIONS_VOLUME=polarion_extensions_v2506 bash scripts/polarionctl.sh start`, or different `-v` names with `docker run`.
+Only the SVN repository (`/opt/polarion/data/svn`) and the extensions (`/opt/polarion/polarion/extensions`) live in named volumes and survive `docker rm`. By default `scripts/polarionctl.sh`, the VS Code tasks and the examples above use `polarion_repo` and `polarion_extensions` for every Polarion version. The Compose files use the same two named volumes, and `POLARION_DATA_VOLUME` / `POLARION_EXTENSIONS_VOLUME` select other names for them (`docker compose down -v` deletes them). To keep versions apart, pick your own names, e.g. `POLARION_DATA_VOLUME=polarion_repo_v2506 POLARION_EXTENSIONS_VOLUME=polarion_extensions_v2506 bash scripts/polarionctl.sh start`, or different `-v` names with `docker run`.
 
 When versions share the volumes, keep in mind that extensions are built for one Polarion version (2606 needs Jakarta builds), so the shared extensions volume must hold builds that fit the version you start. The container records its Polarion version in the SVN volume and logs a note when the volume was last used by a different version.
 

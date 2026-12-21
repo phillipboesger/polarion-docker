@@ -32,9 +32,9 @@ both `docker build` and `docker run`.
 
 ### Why does pulling the GHCR image say "denied"?
 
-The pre-built image is access-restricted, it is not public. Ask the repository
-owner for access, then log in with a GitHub token that has the `read:packages`
-scope ([Installation](./installation.md#option-b-pre-built-images)). Without access, build locally ([Option A](./installation.md#option-a-local-build-recommended)).
+The pre-built images contain licensed Siemens software and are private to the
+maintainer, so the registry denies public pulls. Build your own from your installer
+ZIP ([Option A](./installation.md#option-a-local-build-recommended)).
 
 ### Which tag or branch do I use?
 
