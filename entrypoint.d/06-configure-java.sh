@@ -52,10 +52,9 @@ append_jvm_flags() {
     printf 'export PSVN_JServer_opt="$PSVN_JServer_opt %s" %s\n' "${flags[*]}" "$JVM_MARKER" >> "$CONFIG_FILE"
 }
 
-# Polarion 2506 still ships biased-locking flags that were removed in modern JDKs.
-# Strip them from the installed config so the service can start on Temurin 21.
-sed -i '/UseBiasedLocking/d' "$CONFIG_FILE"
-sed -i '/BiasedLockingStartupDelay/d' "$CONFIG_FILE"
+# Polarion up to 2506 ships biased-locking flags that current JDKs no longer accept. Remove only the
+# flags: on 2410 the same line also carries the closing quote or the line continuation.
+sed -i -E 's/-XX:[+-]UseBiasedLocking//; s/-XX:BiasedLockingStartupDelay=[0-9]+//' "$CONFIG_FILE"
 
 # Configure Memory settings from JAVA_OPTS
 if [[ -n "$JAVA_OPTS" ]]; then

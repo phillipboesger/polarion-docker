@@ -9,9 +9,9 @@ FROM $SOURCE_IMAGE
 # single-file glob below, preserving the previous behaviour.
 ARG POLARION_ZIP=
 
-# Temurin JDK major version to install; the build always fetches the latest GA release for
-# this major version via the Adoptium API instead of pinning an exact build.
-ARG JDK_MAJOR_VERSION=21
+# Temurin JDK major version to install (latest GA release of it). Leave it empty: the build then
+# takes the version from polarion-versions.conf that fits POLARION_ZIP.
+ARG JDK_MAJOR_VERSION=
 
 # Mailpit version for the built-in mail catcher (runs by default at runtime; disable
 # with MAILPIT_EMBEDDED=false). Defaults to "latest" so each image build picks up the
@@ -74,10 +74,12 @@ WORKDIR /polarion_root
 # API. The download's SHA-256 checksum is verified against the API's checksum before the
 # archive is extracted (scripts/image/install-jdk.sh), so a corrupted or tampered download
 # fails the build instead of shipping a broken JDK.
-COPY scripts/image/ /tmp/image-scripts/
-RUN sed -i 's/\r//' /tmp/image-scripts/*.sh && JDK_MAJOR_VERSION="${JDK_MAJOR_VERSION}" bash /tmp/image-scripts/install-jdk.sh
+COPY scripts/image/ polarion-versions.conf /tmp/image-scripts/
+RUN sed -i 's/\r//' /tmp/image-scripts/* && \
+  JDK_MAJOR_VERSION="${JDK_MAJOR_VERSION:-$(bash /tmp/image-scripts/jdk-for-zip.sh "${POLARION_ZIP}")}" \
+  bash /tmp/image-scripts/install-jdk.sh
 
-# Configure Java alternatives for JDK 21.
+# Configure Java alternatives.
 # Same deterministic-resolution reasoning as the postgres symlink above: only one JDK is
 # ever installed by this build, but resolving by highest version rather than an unbounded
 # glob avoids the same directory-instead-of-symlink failure mode if that ever changes.
@@ -139,6 +141,8 @@ RUN --mount=type=bind,source=./data/,target=/data/ \
   echo "ERROR: No Polarion installer ZIP found at ${zip_path}. Add a polarion*.zip (e.g. PolarionALM_2512.zip) to data/ or pass --build-arg POLARION_ZIP=<file>." >&2; \
   exit 1; \
   fi && \
+  if [ -z "${JDK_MAJOR_VERSION}" ]; then bash /tmp/image-scripts/jdk-for-zip.sh --check "${zip_path}"; fi && \
+  rm -r /tmp/image-scripts && \
   echo "Installing Polarion from ${zip_path}" && \
   unzip -q "${zip_path}" && \
   cd Polarion && \
