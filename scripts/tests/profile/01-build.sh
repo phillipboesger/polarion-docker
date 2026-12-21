@@ -6,7 +6,7 @@ set -e
 # No licensed Polarion ZIP needed: a real PostgreSQL cluster exercises the REAL
 # 01-configure-postgres.sh / 02-start-postgres.sh (dev vs prod listening, restart
 # idempotency), the REAL polarion_starter.sh proves a typo'd POLARION_PROFILE is
-# fatal (no later script runs) while any other failure stays non-fatal, and the
+# fatal (no later script runs) while any other failure is fatal only in prod, and the
 # REAL 04-configure-properties.sh / 06-configure-java.sh / 08-reset-admin-password.sh /
 # 60-mailpit.sh are sourced against fixtures for the dev/prod value assertions.
 # polarionctl.sh runs against a mocked docker CLI (never a real start).
@@ -53,7 +53,7 @@ out="$(POLARION_PROFILE=prod bash -c 'source "$0"' "$EP/00-load-profile.sh" 2>&1
 grep -q "Polarion configuration profile: prod" <<<"$out" || fail "startup line with the active profile missing"
 ok "typo rejected with valid values named, one startup line printed"
 
-echo "-- polarion_starter.sh: only 00-load-profile.sh is fatal --"
+echo "-- polarion_starter.sh: which failures are fatal --"
 t="$(mktemp -d)"
 cp "$EP/00-load-profile.sh" "$t/"
 printf 'return 1\n' > "$t/01-fail.sh"
@@ -76,6 +76,13 @@ wait "$spid" 2>/dev/null
 grep -q "WARNING: entrypoint scripts failed: 01-fail.sh" /tmp/starter2.log || fail "other failures must stay non-fatal (WARNING)"
 grep -q "Polarion configuration profile: dev" /tmp/starter2.log || fail "dev startup line missing"
 ok "valid profile: failure of 01-fail.sh stays non-fatal, chain continues"
+rm -f /tmp/marker-ok
+POLARION_PROFILE=prod ENTRYPOINT_DIR="$t" timeout 60 bash /polarion_root/polarion_starter.sh > /tmp/starter3.log 2>&1
+[ "$?" -eq 1 ] || fail "prod: a failed script must end the container with exit code 1"
+[ ! -e /tmp/marker-ok ] || fail "prod: no later script may run after a failure"
+grep -q "FATAL: 01-fail.sh failed" /tmp/starter3.log || fail "prod: fatal message missing"
+grep -q "Shutdown complete" /tmp/starter3.log || fail "prod: started services must be shut down"
+ok "prod profile: failure of 01-fail.sh ends the container"
 POLARION_PROFILE=prodd bash /polarion_root/polarion_starter.sh > /tmp/starter-real.log 2>&1
 [ "$?" -ne 0 ] || fail "typo profile: real entrypoint.d must also stop"
 grep -q "01-configure-postgres" /tmp/starter-real.log && fail "real chain: later scripts ran after a fatal profile error"

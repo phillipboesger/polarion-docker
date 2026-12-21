@@ -360,6 +360,95 @@ polarion_remove_container() {
 	fi
 }
 
+# Runs a script in a throwaway container that sees both volumes as /svn and /extensions.
+# stdin and stdout are passed through. The image only provides the tools (svnadmin, tar).
+polarion_run_on_volumes() {
+	local mode="$1" script="$2"
+	local args=(
+		run --rm -i --platform "${POLARION_PLATFORM}" --entrypoint bash
+		-v "${POLARION_DATA_VOLUME}:/svn${mode}"
+		-v "${POLARION_EXTENSIONS_VOLUME}:/extensions${mode}"
+	)
+
+	if polarion_is_apple_container_runtime; then
+		if polarion_platform_needs_rosetta; then args+=(--rosetta); fi
+		container "${args[@]}" "${POLARION_IMAGE}" -c "${script}"
+	else
+		docker "${args[@]}" "${POLARION_IMAGE}" -c "${script}"
+	fi
+}
+
+polarion_require_local_image() {
+	polarion_require_selected_runtime_command
+	if polarion_is_apple_container_runtime; then
+		polarion_ensure_container_system
+		container image inspect "${POLARION_IMAGE}" >/dev/null 2>&1 && return 0
+	else
+		docker image inspect "${POLARION_IMAGE}" >/dev/null 2>&1 && return 0
+	fi
+	polarion_usage_error "Image ${POLARION_IMAGE} not found locally. Build or pull it, or choose one with POLARION_IMAGE (see list-images)."
+}
+
+polarion_backup() {
+	local file="${1:-${REPO_ROOT}/backups/${POLARION_DATA_VOLUME}-$(date +%Y%m%d-%H%M%S).tar.gz}"
+
+	polarion_require_local_image
+	[ ! -e "${file}" ] || polarion_usage_error "${file} already exists."
+	mkdir -p "$(dirname "${file}")"
+	echo "Backing up ${POLARION_DATA_VOLUME} and ${POLARION_EXTENSIONS_VOLUME} to ${file}"
+	# svnadmin hotcopy gives a consistent repository while Polarion keeps committing.
+	# The archive holds the users' password hashes, hence the umask.
+	# shellcheck disable=SC2016  # expands in the container
+	if ! (umask 077; polarion_run_on_volumes ":ro" '
+		set -eo pipefail
+		[ -d /svn/repo ] || { echo "Error: there is no repository in the volume." >&2; exit 1; }
+		mkdir -p /tmp/backup/svn
+		find /svn -mindepth 1 -maxdepth 1 ! -name repo -exec cp -a -t /tmp/backup/svn {} +
+		svnadmin hotcopy -q /svn/repo /tmp/backup/svn/repo
+		tar -cz -C /tmp/backup svn -C / extensions
+	' > "${file}.part"); then
+		rm -f "${file}.part"
+		polarion_usage_error "The backup failed."
+	fi
+	mv "${file}.part" "${file}"
+	echo "Backup finished: ${file}"
+}
+
+polarion_restore() {
+	local file="$1" replace="$2"
+
+	[ -f "${file}" ] || polarion_usage_error "Backup ${file} not found."
+	polarion_require_local_image
+	if polarion_runtime_has_named_container "${POLARION_RUNTIME}"; then
+		polarion_usage_error "The container ${POLARION_CONTAINER_NAME} still exists. Run stop first."
+	fi
+	if ! polarion_is_apple_container_runtime && [ -n "$(docker ps -q --filter "volume=${POLARION_DATA_VOLUME}")" ]; then
+		polarion_usage_error "A running container uses the volume ${POLARION_DATA_VOLUME}. Stop it first."
+	fi
+	polarion_ensure_volume "${POLARION_DATA_VOLUME}"
+	polarion_ensure_volume "${POLARION_EXTENSIONS_VOLUME}"
+	# The archive is unpacked and checked before anything in the volumes is touched. hotcopy drops
+	# the group write permission that Apache needs, so it is set again here.
+	# shellcheck disable=SC2016  # expands in the container
+	polarion_run_on_volumes "" "replace='${replace}'"'
+		set -eo pipefail
+		if [ -z "$replace" ] && [ -n "$(find /svn /extensions -mindepth 1 -print -quit)" ]; then
+			echo "Error: the volumes are not empty. Add --replace to delete their content." >&2
+			exit 1
+		fi
+		mkdir /tmp/backup
+		tar -xz --numeric-owner -C /tmp/backup
+		svnlook youngest /tmp/backup/svn/repo >/dev/null
+		[ -d /tmp/backup/extensions ]
+		chmod -R ug+rwX /tmp/backup/svn/repo
+		find /tmp/backup/svn/repo -type d -exec chmod g+s {} +
+		find /svn /extensions -mindepth 1 -delete
+		cp -a /tmp/backup/svn/. /svn/
+		cp -a /tmp/backup/extensions/. /extensions/
+	' < "${file}" || polarion_usage_error "The restore failed."
+	echo "Restored ${file} into ${POLARION_DATA_VOLUME} and ${POLARION_EXTENSIONS_VOLUME}. The next start rebuilds the index."
+}
+
 polarion_ensure_container_system() {
 	if polarion_is_apple_container_runtime; then
 		polarion_require_command container
