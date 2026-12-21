@@ -44,7 +44,9 @@ if [ -d "$ENTRYPOINT_DIR" ]; then
                 # POLARION_PROFILE the later scripts would apply a half-decided
                 # configuration, so stop before any of them runs (exit 1 ends the
                 # container). Any other failure is a warning in the dev profile and fatal in
-                # prod, where a half-configured server must not stay up unnoticed.
+                # prod, where a half-configured server must not stay up unnoticed. Optional
+                # extras stay warnings: Copilot seats need the license, which polarionctl.sh
+                # can only copy into a running container.
                 case "$(basename "$script")" in
                     00-install-polarion.sh)
                         echo "FATAL: there is no Polarion to start." >&2
@@ -54,11 +56,14 @@ if [ -d "$ENTRYPOINT_DIR" ]; then
                         echo "FATAL: profile selection failed; refusing to start with an unvalidated configuration." >&2
                         exit 1
                         ;;
+                    03-configure-script-monitor-db.sh | 06-configure-copilot.sh) ;;
+                    *)
+                        if [ "${POLARION_PROFILE:-}" = prod ]; then
+                            echo "FATAL: $(basename "$script") failed; the prod profile does not start a half-configured server." >&2
+                            shutdown 1
+                        fi
+                        ;;
                 esac
-                if [ "${POLARION_PROFILE:-}" = prod ]; then
-                    echo "FATAL: $(basename "$script") failed; the prod profile does not start a half-configured server." >&2
-                    shutdown 1
-                fi
                 failed="${failed} $(basename "$script")"
             fi
         fi

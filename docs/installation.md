@@ -157,6 +157,7 @@ docker run -d \
 - **The volumes go to `/data/svn` and `/data/extensions`**, not to the paths below `/opt/polarion` that the other options use. The volumes themselves are the same, so you can switch between the options.
 - With several ZIPs in the folder, choose one with `-e POLARION_ZIP=PolarionALM_2612.zip`.
 - The installation adds a few minutes and happens once per container. A restart keeps it; a new container installs again and finds your data in the volumes.
+- If the installation itself is interrupted, remove the container and start a new one. Your data is not touched before the installation has finished.
 - If the container ends right away, `docker logs polarion` says what is missing.
 
 If you create containers often, bake Polarion into your own image instead. It needs no clone of this repository, only a folder with this `Dockerfile` and your ZIP in `data/`:
@@ -268,7 +269,7 @@ bash scripts/polarionctl.sh backup                     # writes backups/<volume>
 bash scripts/polarionctl.sh stop
 bash scripts/polarionctl.sh restore backups/<file>     # --replace overwrites volumes with data
 bash scripts/polarionctl.sh start
-bash scripts/polarionctl.sh upgrade polarion:2612      # backup, then start with the new image
+bash scripts/polarionctl.sh upgrade polarion:2612      # stop, back up, start with the new image
 bash scripts/polarionctl.sh reindex                    # rebuild the index of the running container
 ```
 
@@ -276,7 +277,8 @@ bash scripts/polarionctl.sh reindex                    # rebuild the index of th
 - **Not in the backup:** the PostgreSQL data. The index is rebuilt at the next start. On 2512 and newer it also holds the user passwords, which are back to their initial values in every new container, with or without a backup.
 - The archive contains password hashes and all project data. It is only readable by you; keep it that way.
 - `restore` refuses to run while the container exists, and leaves volumes with data alone unless you pass `--replace`.
-- `upgrade` changes nothing if the backup fails. Polarion opens the repository of an older version, but extensions have to fit the new one. To go back, `stop`, `restore <file> --replace` and `start` with the old image.
+- `upgrade` stops Polarion, backs up and starts the new image. If the backup fails, nothing is changed. Polarion opens the repository of an older version, but extensions have to fit the new one. To go back, `stop`, `restore <file> --replace` and `start` with the old image.
+- Both need free space for one more copy of the repository in Docker's own storage.
 - `POLARION_IMAGE`, `POLARION_DATA_VOLUME` and `POLARION_EXTENSIONS_VOLUME` apply here as well. The image only provides the tools, so any local Polarion image works.
 
 ## Platform Support

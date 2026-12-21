@@ -95,14 +95,15 @@ line() { grep -n -m1 -- "$1" "$work/log" | cut -d: -f1; }
 
 mocked upgrade polarion:new
 backup_line="$(line 'run --rm')" stop_line="$(line '^docker stop')" start_line="$(line 'run -d .* polarion:new$')"
-[ -n "$backup_line" ] && [ "$backup_line" -lt "$stop_line" ] && [ "$stop_line" -lt "$start_line" ] ||
-  { cat "$work/log" "$work/out"; fail "upgrade must back up, stop and start the new image, in that order"; }
+[ -n "$backup_line" ] && [ "$stop_line" -lt "$backup_line" ] && [ "$backup_line" -lt "$start_line" ] ||
+  { cat "$work/log" "$work/out"; fail "upgrade must stop, back up and start the new image, in that order"; }
 [ "$(ls "$work/repo/backups" | wc -l)" -eq 1 ] || fail "upgrade must write a backup"
 mocked upgrade polarion:missing
 grep -q "docker stop\|docker run" "$work/log" && fail "upgrade to a missing image must not touch anything"
 MOCK_BACKUP=broken mocked upgrade polarion:new
-grep -q "docker stop" "$work/log" && fail "upgrade must not stop Polarion when the backup failed"
-echo "OK: upgrade backs up first and stops if the image is missing or the backup failed"
+grep -q "run -d" "$work/log" && fail "upgrade must not start the new image when the backup failed"
+grep -q "Nothing was upgraded" "$work/out" || fail "upgrade must say that nothing was upgraded"
+echo "OK: upgrade stops, backs up and starts; without the image or a backup it does not start the new version"
 
 mocked reindex
 grep -q "exec -i $POLARION_CONTAINER_NAME sh -c service polarion reindex" "$work/log" || fail "reindex must run in the container"

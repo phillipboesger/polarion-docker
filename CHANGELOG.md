@@ -58,6 +58,7 @@ commit, then `git tag <date> && git push origin <date>` and
 
 - With `POLARION_PROFILE=prod` a failed startup step stops the container instead of leaving a
   half-configured server running. `dev` still only warns.
+  Script Monitor and Copilot seats are optional and only warn.
 - The published image is the one that was tested, not a second build of the same commit.
 - CI tests are scripts under `scripts/tests/` and can be run locally.
 - Project site: the hero stack floats with light pulses, steps and sections animate on scroll, and the four closing blocks are one compact band with a one-row footer.

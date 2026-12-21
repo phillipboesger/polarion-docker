@@ -64,7 +64,7 @@ The image ships two configuration profiles, selected with `POLARION_PROFILE`:
 | PostgreSQL listening | all addresses, external access rule (`host all all 0.0.0.0/0 md5`) added | `localhost` only, no external rule (Polarion and the Script Monitor keep working via localhost:5433) |
 | Built-in Mailpit catcher | on | off (point `SMTP_HOST` at a real mail server; an explicit `SMTP_HOST` is configured in both profiles) |
 | Admin password reset to `admin` (Polarion 2612+) | on: the generated secret is reset to the documented `admin` | off: the generated admin password is kept (see below for how to read it) |
-| A failed startup step | logged as a warning, the container stays up | stops the container with exit code 1 |
+| A failed startup step | logged as a warning, the container stays up | stops the container with exit code 1. Script Monitor and Copilot seats are optional and stay warnings |
 
 Unchanged in both profiles: the REST API, token auth, the MCP server, the scripting engine, scheduled scripts, the Script Monitor database and logging.
 

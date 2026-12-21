@@ -443,6 +443,7 @@ polarion_restore() {
 		chmod -R ug+rwX /tmp/backup/svn/repo
 		find /tmp/backup/svn/repo -type d -exec chmod g+s {} +
 		find /svn /extensions -mindepth 1 -delete
+		echo "Copying the backup into the volumes. If this is interrupted, run restore again with --replace."
 		cp -a /tmp/backup/svn/. /svn/
 		cp -a /tmp/backup/extensions/. /extensions/
 	' < "${file}" || polarion_usage_error "The restore failed."

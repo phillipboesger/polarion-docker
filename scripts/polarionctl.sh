@@ -28,7 +28,7 @@ Actions:
                  Load a backup into the volumes; --replace deletes their current content.
                  Run stop first
   upgrade <image>
-                 Back up, then start the same data with another image
+                 Stop, back up, then start the same data with another image
   reindex        Rebuild the search index of the running container
   logs           Stream Polarion application logs
   errors         Stream Polarion application errors only
@@ -247,7 +247,10 @@ case "${action}" in
 	upgrade)
 		[ -n "${2:-}" ] || polarion_usage_error "upgrade needs the new image, e.g. polarion:2612 (see list-images)."
 		export POLARION_IMAGE="$2" POLARION_RUNTIME
-		polarion_backup ""
+		polarion_require_local_image
+		# Stopped first: a commit made after the backup would be lost when going back.
+		polarion_remove_container
+		(polarion_backup "") || polarion_usage_error "Nothing was upgraded and the volumes are unchanged. Run start with the previous image."
 		exec bash "$0" start
 		;;
 	reindex)

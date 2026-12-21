@@ -83,6 +83,11 @@ POLARION_PROFILE=prod ENTRYPOINT_DIR="$t" timeout 60 bash /polarion_root/polario
 grep -q "FATAL: 01-fail.sh failed" /tmp/starter3.log || fail "prod: fatal message missing"
 grep -q "Shutdown complete" /tmp/starter3.log || fail "prod: started services must be shut down"
 ok "prod profile: failure of 01-fail.sh ends the container"
+mv "$t/01-fail.sh" "$t/06-configure-copilot.sh"
+POLARION_PROFILE=prod ENTRYPOINT_DIR="$t" timeout 5 bash /polarion_root/polarion_starter.sh > /tmp/starter4.log 2>&1
+[ -e /tmp/marker-ok ] || fail "prod: a failed optional step must not stop the chain"
+grep -q "WARNING: entrypoint scripts failed: 06-configure-copilot.sh" /tmp/starter4.log || fail "prod: warning for the optional step missing"
+ok "prod profile: a failed Copilot setup stays a warning"
 POLARION_PROFILE=prodd bash /polarion_root/polarion_starter.sh > /tmp/starter-real.log 2>&1
 [ "$?" -ne 0 ] || fail "typo profile: real entrypoint.d must also stop"
 grep -q "01-configure-postgres" /tmp/starter-real.log && fail "real chain: later scripts ran after a fatal profile error"

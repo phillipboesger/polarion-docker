@@ -7,6 +7,13 @@ set -euo pipefail
 image="${1:-polarion-base:test}"
 name=polarion-base-test
 
+cleanup() {
+  docker rm -f "$name" >/dev/null 2>&1 || true
+  docker volume rm -f polarion-base-svn polarion-base-extensions >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+cleanup
+
 start() {
   docker run -d --name "$name" --platform linux/amd64 -p 127.0.0.1:8080:80 \
     -v "$PWD/data:/installer:ro" -v polarion-base-svn:/data/svn -v polarion-base-extensions:/data/extensions \
@@ -41,7 +48,10 @@ svn_admin ls http://localhost/repo-local/ | grep -qx 'first-start-test/' || { ec
 echo "OK: a new container with the same volumes keeps the repository"
 
 docker restart -t 120 "$name" >/dev/null
-sleep 20
+# The log still has the line of the first start, so ask the server itself.
+curl -fsS -o /dev/null --retry 60 --retry-delay 8 --retry-all-errors http://127.0.0.1:8080/polarion/ ||
+  { docker logs --tail 80 "$name"; echo "FAIL: Polarion is not reachable after a restart"; exit 1; }
+svn_admin ls http://localhost/repo-local/ | grep -qx 'first-start-test/' || { echo "FAIL: the repository is not reachable after a restart"; exit 1; }
 installs="$(docker logs "$name" 2>&1 | grep -c 'First start: installing')"
 [ "$installs" = 1 ] || { echo "FAIL: Polarion was installed $installs times in one container"; exit 1; }
 echo "OK: a restart does not install again"
