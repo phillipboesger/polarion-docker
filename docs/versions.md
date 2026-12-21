@@ -83,7 +83,7 @@ To add a Polarion version, add its line at the top of `polarion-versions.conf` a
 
 ## Coming from the version branches
 
-Before 2.0 every Polarion version had its own branch (`v2410`, `v2506`, and so on). Those branches are no longer needed:
+Before 2.0 every Polarion version had its own branch (`v2410`, `v2506`, and so on). Those branches are no longer needed (everything else that changed is in [Upgrading to 2.0](migration-2.0.md)):
 
 - **Images:** nothing changes, the tags `v2410` to `v2612` stay.
 - **Local builds:** use `main` for every version and pass `POLARION_ZIP`. The JDK follows from it, so 2410 and 2506 need no separate branch.

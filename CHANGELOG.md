@@ -1,22 +1,23 @@
 # Changelog
 
 Notable changes to this repository, in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
-style. Image tags stay as documented in the README's "Image tags and versions" section
-(`v<NNNN>` / `latest` are floating; `polarion.build` on the running container identifies the
-exact build); this file tracks repository-side changes, not a separate release-numbering scheme.
+style.
 
-**Releases:** each dated section below (`## [YYYY-MM-DD]`) corresponds to a git tag of the same
-name (e.g. `2026-09-02`, no `v` prefix — that prefix is reserved for the Polarion-version branch
-tags `vNNNN` and would be ambiguous with them) pushed to `origin`, plus a
-[GitHub Release](https://github.com/phillipboesger/polarion-docker/releases) whose notes are that
-section. This lets you pin a *repository* state ("the scripts/Dockerfile as of release X") the
-same way `eol/vNNNN` pins an archived version branch — it's independent of, and does not replace,
-the per-build image tags. To cut one: move `[Unreleased]`'s contents under a new dated heading,
-commit, then `git tag <date> && git push origin <date>` and
-`gh release create <date> --title <date> --notes-file <(awk -v d="## [<date>]" '$0==d{f=1;next} f&&/^## \[/{exit} f' CHANGELOG.md)`
-(or just paste the section manually).
+**Releases** describe the state of this repository: Dockerfile, scripts, workflows. Since 2.0.0 they
+follow [Semantic Versioning](https://semver.org), older ones are named after their date. The Git tag
+is the version without `v` (`2.0.0`), because `v<NNNN>` always means a Polarion version. Image tags
+are independent of releases, see [versions](docs/versions.md).
 
-## [Unreleased]
+To cut a release: replace "Unreleased" in the topmost heading with the date, merge that to `main`, then
+
+```bash
+git tag 2.0.0 && git push origin 2.0.0
+gh release create 2.0.0 --title 2.0.0 --notes-file <(awk -v v='## [2.0.0]' 'index($0,v)==1{f=1;next} f&&/^## \[/{exit} f' CHANGELOG.md)
+```
+
+## [2.0.0] - Unreleased
+
+Coming from an older state? Read [Upgrading to 2.0](docs/migration-2.0.md) first, above all if you use Docker Compose.
 
 ### Added
 

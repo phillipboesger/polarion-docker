@@ -148,11 +148,12 @@ Pre-built images live at `ghcr.io/phillipboesger/polarion-docker`; they contain 
 | [Apple `container`](./docs/apple-container.md) | Quickstart for Apple silicon |
 | [Versions](./docs/versions.md) | Image tags, supported releases, how images are built |
 | [FAQ](./docs/FAQ.md) | Common problems and their fixes |
+| [Upgrading to 2.0](./docs/migration-2.0.md) | What to check before you update, above all with Compose |
 | [Changelog](./CHANGELOG.md) | What changed, release by release |
 
 ## Contributing
 
-Bug reports and pull requests are welcome. Open an [issue](https://github.com/phillipboesger/polarion-docker/issues) first for larger changes. Name branches `feat/…` or `fix/…`; names starting with `v` are reserved for Polarion versions and trigger image builds. New behaviour comes with a CI test and updated docs.
+Bug reports and pull requests are welcome, see [CONTRIBUTING](./CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY](./SECURITY.md).
 
 ## License
 
