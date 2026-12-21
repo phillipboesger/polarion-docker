@@ -14,12 +14,13 @@ on:
       - "scripts/image/**"
       - "scripts/tests/base-image/**"
       - ".github/workflows/base-image.yml"
-  # Publishes after a successful run on main, because only that workflow can test the installation
-  # at the first start. Its weekly rebuild thereby also refreshes the packages in this image.
-  workflow_run:
-    workflows: ["Build and Push Docker Image"]
-    types: [completed]
-    branches: [main]
+  # build-and-push.yml publishes with this workflow, after it has tested the installation at the
+  # first start. Its weekly rebuild thereby also refreshes the packages in this image.
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
@@ -31,7 +32,6 @@ env:
 jobs:
   versions:
     name: Resolve JDK versions
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -40,8 +40,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Resolve the JDKs of all supported Polarion versions
         id: resolve
@@ -63,16 +61,14 @@ jobs:
       matrix:
         jdk: ${{ fromJSON(needs.versions.outputs.jdks) }}
     concurrency:
-      group: polarion-base-${{ matrix.jdk }}-${{ github.event_name }}-${{ github.ref }}
+      group: polarion-base-${{ matrix.jdk }}-${{ inputs.publish && 'publish' || 'test' }}-${{ github.ref }}
       cancel-in-progress: false
     env:
-      PUBLISH: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+      PUBLISH: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -92,7 +88,7 @@ jobs:
             org.opencontainers.image.title=Polarion Docker base
             org.opencontainers.image.description=Everything needed to run Polarion ALM, without Polarion. Installs it from your own Siemens ZIP.
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha || github.sha }}
+            org.opencontainers.image.revision=${{ github.sha }}
             polarion.jdk=${{ matrix.jdk }}
           build-args: |
             JDK_MAJOR_VERSION=${{ matrix.jdk }}

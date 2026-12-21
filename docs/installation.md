@@ -277,7 +277,7 @@ bash scripts/polarionctl.sh reindex                    # rebuild the index of th
 - **Not in the backup:** the PostgreSQL data. The index is rebuilt at the next start. On 2512 and newer it also holds the user passwords, which are back to their initial values in every new container, with or without a backup.
 - The archive contains password hashes and all project data. It is only readable by you; keep it that way.
 - `restore` refuses to run while the container exists, and leaves volumes with data alone unless you pass `--replace`.
-- `upgrade` stops Polarion, backs up and starts the new image. If the backup fails, nothing is changed. Polarion opens the repository of an older version, but extensions have to fit the new one. To go back, `stop`, `restore <file> --replace` and `start` with the old image.
+- `upgrade` stops Polarion, backs up and starts the new image. If the backup fails, the old container is only stopped and can be started again. Polarion opens the repository of an older version, but extensions have to fit the new one. To go back, `stop`, `restore <file> --replace` and `start` with the old image.
 - Both need free space for one more copy of the repository in Docker's own storage.
 - `POLARION_IMAGE`, `POLARION_DATA_VOLUME` and `POLARION_EXTENSIONS_VOLUME` apply here as well. The image only provides the tools, so any local Polarion image works.
 
