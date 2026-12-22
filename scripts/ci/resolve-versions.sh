@@ -21,7 +21,7 @@ case "$request" in
   all) wanted="$(awk '$3 == "supported" {print $1}' <<<"$rows")" ;;
   latest) wanted="$newest" ;;
   base-images) wanted="$(awk '$3 == "supported" && !seen[$2]++ {print $1}' <<<"$rows")" ;; # first row per JDK = newest
-  *,)wanted="" ;; # a trailing comma is a typo, not an empty version
+  *,) wanted="" ;; # a trailing comma is a typo, not an empty version
   *) wanted="$(tr -d ' ' <<<"$request" | tr ',' '\n' | sed 's/^v//' | awk '!seen[$0]++')" ;;
 esac
 

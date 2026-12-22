@@ -21,7 +21,8 @@ printf '2612 21 supported\n2606 21 supported\n2506 17 supported\n2410 17 support
 expect "{\"include\":[$n,$o]}" base-images
 echo '2612 21' > "$fixture"; expect 'exit 1' all
 real="$(bash scripts/ci/resolve-versions.sh base-images)"
-[[ "$real" == *'"version"'* ]] && echo "OK: real polarion-versions.conf gives base-images entries"
+[[ "$real" == *'"version"'* ]] || { echo "FAIL: base-images gives no entry for polarion-versions.conf"; exit 1; }
+echo "OK: polarion-versions.conf gives base-images entries"
 
 bash scripts/ci/resolve-versions.sh all | python3 -c 'import json,sys; m=json.load(sys.stdin)["include"]; assert m and m[0]["latest"]; v=[e["version"] for e in m]; assert v==sorted(v,reverse=True), v'
 echo "OK: polarion-versions.conf is valid and newest first"
