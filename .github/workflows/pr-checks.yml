@@ -55,11 +55,12 @@ jobs:
       - name: Verify checksum handling of build downloads
         run: bash scripts/tests/verified-downloads.sh
 
-      - name: Verify version list, installer selection and JDK selection
+      - name: Verify version list, installer and JDK selection, push retry
         run: |
           bash scripts/tests/resolve-versions.sh
           bash scripts/tests/pick-installer.sh
           bash scripts/tests/jdk-for-zip.sh
+          bash scripts/tests/push-image.sh
 
   timezone-tests:
     name: Timezone Auto-Detection
