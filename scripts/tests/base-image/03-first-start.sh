@@ -44,14 +44,19 @@ echo "OK: the first start installs Polarion, a user can commit"
 
 docker rm -f "$name" >/dev/null
 start
-svn_admin ls http://localhost/repo-local/ | grep -qx 'first-start-test/' || { echo "FAIL: the commit is gone in the second container"; exit 1; }
+grep -qx 'first-start-test/' <<<"$(svn_admin ls http://localhost/repo-local/)" || { echo "FAIL: the commit is gone in the second container"; exit 1; }
 echo "OK: a new container with the same volumes keeps the repository"
 
 docker restart -t 120 "$name" >/dev/null
 # The log still has the line of the first start, so ask the server itself.
 curl -fsS -o /dev/null --retry 60 --retry-delay 8 --retry-all-errors http://127.0.0.1:8080/polarion/ ||
   { docker logs --tail 80 "$name"; echo "FAIL: Polarion is not reachable after a restart"; exit 1; }
-svn_admin ls http://localhost/repo-local/ | grep -qx 'first-start-test/' || { echo "FAIL: the repository is not reachable after a restart"; exit 1; }
+# /polarion/ can answer before the SVN side is ready (503 on 2026-12-22), so give svn two more minutes.
+for try in $(seq 1 15); do
+  grep -qx 'first-start-test/' <<<"$(svn_admin ls http://localhost/repo-local/ 2>/dev/null || true)" && break
+  [ "$try" = 15 ] && { svn_admin ls http://localhost/repo-local/ || true; echo "FAIL: the repository is not reachable after a restart"; exit 1; }
+  sleep 8
+done
 installs="$(docker logs "$name" 2>&1 | grep -c 'First start: installing')"
 [ "$installs" = 1 ] || { echo "FAIL: Polarion was installed $installs times in one container"; exit 1; }
 echo "OK: a restart does not install again"
