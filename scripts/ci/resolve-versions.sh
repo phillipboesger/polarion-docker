@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Turns a version request into the build matrix of .github/workflows/build-and-push.yml.
-# usage: resolve-versions.sh [all|latest|<NNNN>[,<NNNN>...]]   ("v2512" works as well)
+# usage: resolve-versions.sh [all|latest|base-images|<NNNN>[,<NNNN>...]]   ("v2512" works as well)
+# base-images: the newest supported version of each JDK, for the base image installation test.
 # Prints one line of JSON: {"include":[{"version":"2612","jdk":"21","latest":true}, ...]}
 set -euo pipefail
 
@@ -19,7 +20,8 @@ read -r newest newest_jdk _ <<<"$rows"
 case "$request" in
   all) wanted="$(awk '$3 == "supported" {print $1}' <<<"$rows")" ;;
   latest) wanted="$newest" ;;
-  *,) wanted="" ;; # a trailing comma is a typo, not an empty version
+  base-images) wanted="$(awk '$3 == "supported" && !seen[$2]++ {print $1}' <<<"$rows")" ;; # first row per JDK = newest
+  *,)wanted="" ;; # a trailing comma is a typo, not an empty version
   *) wanted="$(tr -d ' ' <<<"$request" | tr ',' '\n' | sed 's/^v//' | awk '!seen[$0]++')" ;;
 esac
 
