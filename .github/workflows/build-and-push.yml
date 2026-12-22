@@ -202,7 +202,7 @@ jobs:
             echo "::error::main has moved on since this run. Start a new run instead of re-running this one."
             exit 1
           fi
-          while read -r tag; do docker push --quiet "$tag"; done <<<"$TAGS"
+          while read -r tag; do bash scripts/ci/push-image.sh "$tag"; done <<<"$TAGS"
 
       - name: Summary
         env:

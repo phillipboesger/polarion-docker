@@ -118,5 +118,5 @@ jobs:
         run: |
           for tag in $TAGS; do
             docker tag polarion-base:test "$IMAGE:$tag"
-            docker push --quiet "$IMAGE:$tag"
+            bash scripts/ci/push-image.sh "$IMAGE:$tag"
           done
