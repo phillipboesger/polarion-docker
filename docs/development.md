@@ -62,7 +62,7 @@ A few convenience aliases/functions are pre-installed for the `root` user and ar
 
 ## Plugin Development
 
-For developing custom plugins with live reloading, refer to [PLUGIN-DEVELOPMENT.md](../PLUGIN-DEVELOPMENT.md).
+For developing custom plugins with live reloading, refer to [plugin-development.md](plugin-development.md).
 
 ## Apple `container` Workflow
 

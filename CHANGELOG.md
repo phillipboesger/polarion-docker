@@ -19,6 +19,7 @@ gh release create 2.0.0 --title 2.0.0 --notes-file <(awk -v v='## [2.0.0]' 'inde
 
 ### Changed
 
+- The plugin development guide moved from `PLUGIN-DEVELOPMENT.md` to `docs/plugin-development.md`.
 - The base image installation test runs for every JDK of the base image (today 2612 on JDK 21 and 2506 on JDK 17), not only for the newest Polarion version. Before, the `:17` base image was published without a real installation test.
 - The restart check of that test waits up to two more minutes for SVN, which can answer 503 right after Polarion's web UI is back.
 
