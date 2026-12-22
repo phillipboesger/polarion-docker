@@ -262,11 +262,18 @@ jobs:
             github_token=${{ github.token }}
 
       - name: Download the installer from Google Drive
+        id: installer
         env:
           GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_KEY }}
           GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
           VERSION: ${{ matrix.version }}
         run: '"$RUNNER_TEMP/drive/bin/python" scripts/download_polarion_zip.py'
+
+      # Users mount Siemens' file name, and the base image reads the Polarion version (and so the JDK) from it.
+      - name: Restore the installer's Siemens name
+        env:
+          ZIP_NAME: ${{ steps.installer.outputs.zip_name }}
+        run: mv data/polarion-linux.zip "data/$ZIP_NAME"
 
       - name: Test installation, data volumes and restart
         run: bash scripts/tests/base-image/03-first-start.sh
