@@ -44,7 +44,7 @@ POLARION_REDEPLOY_PREFLIGHT_ONLY=true ./scripts/redeploy.sh .
 ## 3. VS Code configuration in the repository
 
 This repository ships preconfigured VS Code files. Open
-[`polarion-docker.code-workspace`](./polarion-docker.code-workspace) in VS Code
+[`polarion-docker.code-workspace`](../polarion-docker.code-workspace) in VS Code
 (File > Open Workspace from File…) to load both task groups into the task picker.
 
 | File | Purpose |
@@ -126,7 +126,7 @@ If you want to have the same tasks available globally (for all workspaces) as **
    > **Windows prerequisite:** The tasks call bash scripts. You need **Git for Windows** (Git Bash) or **WSL2** with bash available on `PATH`. Verify with `bash --version` in PowerShell before continuing.
 2. Open the Command Palette (Cmd+Shift+P / Ctrl+Shift+P).
 3. Choose **Tasks: Open User Tasks**.
-4. Copy the task definitions from [`.vscode/tasks.json`](.vscode/tasks.json) and the container tasks from [`polarion-docker.code-workspace`](./polarion-docker.code-workspace) into your user tasks file.
+4. Copy the task definitions from [`.vscode/tasks.json`](../.vscode/tasks.json) and the container tasks from [`polarion-docker.code-workspace`](../polarion-docker.code-workspace) into your user tasks file.
 5. In the `Polarion: Redeploy Single` task, change the `command` to the absolute path where you placed the script:
 
    **macOS / Linux:** `~/scripts/redeploy.sh`
@@ -145,7 +145,7 @@ If you want to have the same tasks available globally (for all workspaces) as **
 
 1. Open Command Palette.
 2. Type **Preferences: Open User Settings (JSON)**.
-3. To make the debug configuration globally available across all workspaces, copy the launch configuration from [`.vscode/launch.json`](.vscode/launch.json) and embed it under a `"launch"` key. Add `"projectName": "${fileWorkspaceFolderBasename}"` so source code resolves correctly when multiple workspaces are open. 
+3. To make the debug configuration globally available across all workspaces, copy the launch configuration from [`.vscode/launch.json`](../.vscode/launch.json) and embed it under a `"launch"` key. Add `"projectName": "${fileWorkspaceFolderBasename}"` so source code resolves correctly when multiple workspaces are open. 
 > **Windows edge case:** `${fileWorkspaceFolderBasename}` resolves correctly in `settings.json` when using a `.code-workspace` file. Without one — i.e., in a plain folder-open — VS Code may not substitute the variable and the debugger attaches but breakpoints never fire. Fix: move the launch configuration to the project's own `.vscode/launch.json` instead (identical content, without the `"launch"` wrapper key).
 > **More than one plugin project open at once:** `${fileWorkspaceFolderBasename}` only resolves to *a* project — it doesn't let you choose one interactively, and it breaks down once several plugin repos share one multi-root workspace. For that case, replace the static `"projectName"` value with the picker-based `${input:targetProject}` config from [3.4](#34-debugging-with-multiple-plugin-projects-open) instead (works with or without a `.code-workspace` file).
 4. Additionally add the following settings for performance and Hot Code Replace:
@@ -183,13 +183,13 @@ Project <name> cannot be found
 
 **Setup — `rioj7.command-variable` extension:**
 
-1. Install [`rioj7.command-variable`](https://marketplace.visualstudio.com/items?itemName=rioj7.command-variable) from the Extensions view (this repo's [`.vscode/extensions.json`](.vscode/extensions.json) already recommends it).
+1. Install [`rioj7.command-variable`](https://marketplace.visualstudio.com/items?itemName=rioj7.command-variable) from the Extensions view (this repo's [`.vscode/extensions.json`](../.vscode/extensions.json) already recommends it).
 2. If you're on Remote-SSH or a Dev Container, install it a second time **in the remote context** — it's a workspace-kind extension, so the local install alone isn't enough. Use **Install in SSH: `<host>`** (or the equivalent Dev Containers action) from the Extensions view.
 3. Reload once after installing: **Developer: Reload Window** — otherwise its commands aren't registered yet and the picker step in launch.json silently fails to resolve.
 
 **Usage:**
 
-- Local repo config: select **Debug Polarion Container (pick project)** from [`.vscode/launch.json`](.vscode/launch.json) in the Run and Debug view.
+- Local repo config: select **Debug Polarion Container (pick project)** from [`.vscode/launch.json`](../.vscode/launch.json) in the Run and Debug view.
 - Global config (section 3.3): replace the static `"projectName": "${fileWorkspaceFolderBasename}"` with the same `"projectName": "${input:targetProject}"` + `inputs` block from this repo's `.vscode/launch.json`.
 
 Either way, starting the session opens a Quick Pick listing every `pom.xml` found in the open workspace (folders named `target` excluded). The picker then reads the *selected* pom's own content and resolves `projectName` from its `<artifactId>` — not the folder name — so a checked-out-under-a-different-name repo still resolves correctly. The extraction explicitly strips any `<parent>...</parent>` block first, so a Maven parent's `artifactId` (which typically appears *before* the module's own in the file) isn't picked up by mistake:

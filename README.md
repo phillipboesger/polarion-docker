@@ -144,7 +144,7 @@ Pre-built images live at `ghcr.io/phillipboesger/polarion-docker`; they contain 
 | [Installation](./docs/installation.md) | Docker, Podman, Apple `container`, Compose, base image, backup and upgrade |
 | [Configuration](./docs/configuration.md) | Variables, profiles, properties, scripting, Copilot, SVN, sizing |
 | [Development](./docs/development.md) | Debugging, mail, shell aliases, shutdown, CI tests |
-| [Plugin development](./PLUGIN-DEVELOPMENT.md) | Redeploy and hot code replace from VS Code |
+| [Plugin development](./docs/plugin-development.md) | Redeploy and hot code replace from VS Code |
 | [Apple `container`](./docs/apple-container.md) | Quickstart for Apple silicon |
 | [Versions](./docs/versions.md) | Image tags, supported releases, how images are built |
 | [FAQ](./docs/FAQ.md) | Common problems and their fixes |
